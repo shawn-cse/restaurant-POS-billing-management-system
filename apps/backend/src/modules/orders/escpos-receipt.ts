@@ -28,7 +28,8 @@ export { resolveProfile, type PrinterProfile } from './escpos/encoder';
 // Preferred symbol first; used only when the selected code page can print it,
 // otherwise the ISO-style code after it (never a '?').
 const CURRENCY_SYMBOLS: Record<string, [string, string]> = {
-  INR: ['Rs.', 'Rs.'],
+  BDT: ['Tk.', 'Tk.'],
+  INR: ['Tk.', 'Tk.'],
   USD: ['$', 'USD '],
   EUR: ['\u20ac', 'EUR '],
   GBP: ['\u00a3', 'GBP '],
@@ -381,7 +382,7 @@ export function buildTestSlip(
   profile: PrinterProfile = resolveProfile(),
 ): Buffer {
   const w = new EscposWriter(profile);
-  w.text('Urban Bite', { align: 'center', bold: true, size: 'big' });
+  w.text('UrbanBite', { align: 'center', bold: true, size: 'big' });
   w.text('Printer test OK', { align: 'center' });
   w.rule();
   const ruler = '1234567890'.repeat(7).slice(0, profile.columns);

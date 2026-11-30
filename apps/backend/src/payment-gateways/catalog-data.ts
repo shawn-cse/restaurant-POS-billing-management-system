@@ -219,6 +219,7 @@ export const BUILTIN_CATALOG: CatalogSeed[] = [
 
 /** Countries the built-in catalog covers, plus names for the picker. */
 export const COUNTRY_NAMES: Record<string, string> = {
+  BD: 'Bangladesh',
   IN: 'India',
   US: 'United States',
   GB: 'United Kingdom',

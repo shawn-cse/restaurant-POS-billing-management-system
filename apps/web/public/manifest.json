@@ -1,7 +1,7 @@
 {
-  "name": "Urban Bite",
-  "short_name": "Urban Bite",
-  "description": "Urban Bite restaurant POS, kitchen, orders and operations",
+  "name": "UrbanBite",
+  "short_name": "UrbanBite",
+  "description": "UrbanBite restaurant POS, kitchen, orders and operations",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

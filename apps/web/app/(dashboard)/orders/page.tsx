@@ -37,7 +37,6 @@ const FILTERS: { key: string; label: string; channel?: OrderChannel; type?: stri
   { key: "online", label: "Online", channel: "ONLINE" },
   { key: "offline", label: "Offline", channel: "STAFF" },
   { key: "takeaway", label: "Takeaway", type: "TAKEAWAY" },
-  { key: "delivery", label: "Delivery", type: "DELIVERY" },
   { key: "dinein", label: "Dine-in", type: "DINE_IN" },
 ];
 

@@ -58,9 +58,17 @@ export class DatabaseInitService implements OnApplicationBootstrap {
       update: {},
       create: {
         id: 'demo-restaurant',
-        name: 'Urban Bite',
+        name: 'UrbanBite',
         currency: 'BDT',
       },
+    });
+    await this.prisma.restaurant.updateMany({
+      where: { name: 'Urban Bite' },
+      data: { name: 'UrbanBite' },
+    });
+    await this.prisma.restaurant.updateMany({
+      where: { currency: 'INR' },
+      data: { currency: 'BDT' },
     });
 
     // 3. Branch
@@ -72,7 +80,12 @@ export class DatabaseInitService implements OnApplicationBootstrap {
         restaurantId: restaurant.id,
         name: 'Main Branch',
         address: '123 Demo Street',
+        country: 'BD',
       },
+    });
+    await this.prisma.branch.updateMany({
+      where: { country: 'IN' },
+      data: { country: 'BD' },
     });
 
     // 4. Roles & Permissions

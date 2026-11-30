@@ -3,20 +3,20 @@ import Link from "next/link";
 import { DocPage, DocSection } from "@/components/marketing/doc-page";
 
 export const metadata: Metadata = {
-  title: "Documentation — Urban Bite",
-  description: "API, accessibility, and setup guidance for Urban Bite.",
+  title: "Documentation — UrbanBite",
+  description: "API, accessibility, and setup guidance for UrbanBite.",
 };
 
 const docs = [
   {
     href: "/docs/api",
     title: "API & MCP",
-    description: "Connect an AI client via MCP, or use Urban Bite as a backend for your own website.",
+    description: "Connect an AI client via MCP, or use UrbanBite as a backend for your own website.",
   },
   {
     href: "/docs/accessibility",
     title: "Accessibility",
-    description: "How Urban Bite is built to work with keyboards, screen readers, and reduced motion.",
+    description: "How UrbanBite is built to work with keyboards, screen readers, and reduced motion.",
   },
 ];
 
@@ -39,7 +39,7 @@ export default function DocsIndexPage() {
       </DocSection>
 
       <DocSection heading="Installation">
-        <p>For setup and deployment instructions, see <code>README.md</code> in the supplied Urban Bite archive.</p>
+        <p>For setup and deployment instructions, see <code>README.md</code> in the supplied UrbanBite archive.</p>
       </DocSection>
     </DocPage>
   );

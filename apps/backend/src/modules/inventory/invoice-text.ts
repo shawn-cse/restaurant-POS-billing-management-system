@@ -13,7 +13,7 @@ export interface ParsedInvoice {
   gstinValid: boolean | null;
   taxAmount: number | null;
   totalAmount: number | null;
-  currency: 'INR' | null;
+  currency: 'BDT' | 'INR' | null;
   confidence: number; // 0..1, share of the four key fields found
   requiresReview: boolean;
   warnings: string[];
@@ -85,10 +85,10 @@ export function gstinChecksumOk(gstin: string): boolean {
   return GST_CHARS[(36 - (sum % 36)) % 36] === gstin[14];
 }
 
-/** "1,23,456.78", "₹ 4,500", "Rs.250/-" -> number. Null if not a sane amount. */
+/** "1,23,456.78", "Tk. 4,500", "৳ 250" -> number. Null if not a sane amount. */
 export function parseAmount(raw: string): number | null {
   const cleaned = raw
-    .replace(/rs\.?|inr/gi, '')
+    .replace(/tk\.?|bdt|rs\.?|inr/gi, '')
     .replace(/[^\d.,]/g, '')
     .replace(/,/g, '');
   if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) return null;
@@ -96,7 +96,7 @@ export function parseAmount(raw: string): number | null {
   return Number.isFinite(n) && n > 0 && n < 1_000_000_000 ? n : null;
 }
 
-const AMOUNT = String.raw`(?:₹|rs\.?|inr)?\s*([\d][\d,]*(?:\.\d{1,2})?)`;
+const AMOUNT = String.raw`(?:৳|tk\.?|bdt|₹|rs\.?|inr)?\s*([\d][\d,]*(?:\.\d{1,2})?)`;
 
 function lastAmount(text: string, labels: string[]): number | null {
   let found: number | null = null;
@@ -207,7 +207,7 @@ export function parseInvoiceText(input: string): ParsedInvoice {
     gstinValid,
     taxAmount,
     totalAmount,
-    currency: totalAmount !== null ? 'INR' : null,
+    currency: totalAmount !== null ? 'BDT' : null,
     confidence: key.filter((v) => v !== null).length / key.length,
     requiresReview:
       !invoiceNumber ||

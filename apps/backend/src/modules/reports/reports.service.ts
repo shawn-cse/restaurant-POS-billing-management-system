@@ -25,7 +25,7 @@ export const REPORT_CATALOG = [
   { key: 'slow-movers', title: 'Slow movers', group: 'Sales' },
   { key: 'payment-methods', title: 'Payment methods', group: 'Sales' },
   { key: 'discounts', title: 'Discounts & coupons', group: 'Sales' },
-  { key: 'tax', title: 'Tax (GST) summary', group: 'Tax' },
+  { key: 'tax', title: 'Tax summary', group: 'Tax' },
   { key: 'peak-hours', title: 'Peak hours', group: 'Analytics' },
   { key: 'food-cost', title: 'Food cost & margins', group: 'Analytics' },
   { key: 'customers', title: 'Top customers', group: 'Customers' },
@@ -33,7 +33,6 @@ export const REPORT_CATALOG = [
   { key: 'staff-sales', title: 'Staff sales', group: 'Staff' },
   { key: 'table-turnover', title: 'Table turnover', group: 'Operations' },
   { key: 'reservations', title: 'Reservations', group: 'Operations' },
-  { key: 'delivery', title: 'Deliveries', group: 'Operations' },
   { key: 'waste', title: 'Waste', group: 'Inventory' },
   {
     key: 'inventory-valuation',

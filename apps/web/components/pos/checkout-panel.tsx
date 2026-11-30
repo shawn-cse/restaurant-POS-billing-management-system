@@ -494,7 +494,7 @@ export function CheckoutPanel({
                     discountMode === m ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary",
                   )}
                 >
-                  {m === "PERCENT" ? "%" : "TK. Cash"}
+                  {m === "PERCENT" ? "%" : "Tk. Cash"}
                 </button>
               ))}
             </div>
@@ -519,7 +519,7 @@ export function CheckoutPanel({
                   onClick={() => setDiscountValue(String(v))}
                   className="min-h-8 rounded-full border border-border px-2.5 text-xs text-muted-foreground transition-colors hover:bg-secondary"
                 >
-                  {discountMode === "PERCENT" ? `${v}%` : `TK. ${v}`}
+                  {discountMode === "PERCENT" ? `${v}%` : `Tk. ${v}`}
                 </button>
               ))}
             </div>

@@ -79,7 +79,7 @@ export default function CustomersPage() {
                 </span>
                 {Number(c.walletBalance) > 0 && (
                   <span className="flex items-center gap-1">
-                    <Gift className="h-3.5 w-3.5" />TK. {c.walletBalance}
+                    <Gift className="h-3.5 w-3.5" />Tk. {c.walletBalance}
                   </span>
                 )}
                 <div className="flex items-center gap-0.5">

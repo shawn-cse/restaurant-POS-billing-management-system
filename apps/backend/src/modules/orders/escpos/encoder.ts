@@ -78,7 +78,8 @@ const LOOKALIKES: Record<string, string> = {
   '—': '-',
   '…': '...',
   '•': '*',
-  '₹': 'TK.',
+  '₹': 'Tk.',
+  '৳': 'Tk.',
   ' ': ' ',
 };
 

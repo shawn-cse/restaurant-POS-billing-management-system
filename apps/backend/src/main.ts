@@ -149,8 +149,8 @@ async function bootstrap() {
     process.env.ENABLE_SWAGGER === 'true'
   ) {
     const config = new DocumentBuilder()
-      .setTitle('Urban Bite API')
-      .setDescription('REST API for the Urban Bite management system')
+      .setTitle('UrbanBite API')
+      .setDescription('REST API for the UrbanBite management system')
       .setVersion('1.0')
       .addCookieAuth('urbanbite_session')
       .addBearerAuth({ type: 'http', scheme: 'bearer' }, 'integration-key')
@@ -162,7 +162,7 @@ async function bootstrap() {
   const port = process.env.PORT ?? 4000;
   await app.listen(port);
   console.log(
-    `Urban Bite API listening on :${port} (docs at /api/docs)`,
+    `UrbanBite API listening on :${port} (docs at /api/docs)`,
   );
 }
 void bootstrap();

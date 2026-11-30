@@ -11,7 +11,7 @@ export function buildUpiUri(opts: {
   q.set('pa', opts.vpa);
   if (opts.name) q.set('pn', opts.name.slice(0, 60));
   if (opts.amount > 0) q.set('am', opts.amount.toFixed(2));
-  q.set('cu', 'INR');
+  q.set('cu', 'BDT');
   if (opts.note) q.set('tn', opts.note.slice(0, 60));
   if (opts.ref) q.set('tr', opts.ref.slice(0, 35));
   return `upi://pay?${q.toString().replace(/\+/g, '%20')}`;

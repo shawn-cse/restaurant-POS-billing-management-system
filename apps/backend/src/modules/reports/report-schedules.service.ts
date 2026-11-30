@@ -130,7 +130,7 @@ export class ReportSchedulesService {
       s.recipients.map((to_) => ({
         to: to_,
         subject,
-        text: `Your scheduled ${result.title} report for ${from} to ${to} is attached.\n\nSent by Urban Bite.`,
+        text: `Your scheduled ${result.title} report for ${from} to ${to} is attached.\n\nSent by UrbanBite.`,
         attachments: [
           {
             filename: `${s.reportKey}_${from}_${to}.${t.ext}`,

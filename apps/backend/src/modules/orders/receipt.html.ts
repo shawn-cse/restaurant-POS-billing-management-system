@@ -24,11 +24,11 @@ import {
 } from '@urbanbite/types';
 
 const CURRENCY_SYMBOLS: Record<string, string> = {
-  INR: 'TK. ',
-  USD: 'TK. ',
-  EUR: 'TK. ',
-  GBP: 'TK. ',
-  BDT: 'TK. ',
+  INR: 'Tk. ',
+  USD: 'Tk. ',
+  EUR: 'Tk. ',
+  GBP: 'Tk. ',
+  BDT: 'Tk. ',
 };
 
 function esc(value: string | number | null | undefined): string {
@@ -101,10 +101,10 @@ export function buildReceiptHtml({
   currency: string;
   order: ReceiptOrder;
 }): string {
-  const sym = 'TK. ';
+  const sym = 'Tk. ';
   const money = (n: number) => {
     const num = Number(n);
-    return `TK. ${num % 1 === 0 ? num : num.toFixed(2)}`;
+    return `Tk. ${num % 1 === 0 ? num : num.toFixed(2)}`;
   };
   const dateStr = new Date(order.createdAt).toLocaleString();
   const taxLabel = resolveTaxLabel(branch.taxRegime, branch.taxLabel);

@@ -46,7 +46,7 @@ async function main() {
     update: {},
     create: {
       id: 'demo-restaurant',
-      name: 'Urban Bite (Demo Data)',
+      name: 'UrbanBite (Demo Data)',
       currency: 'BDT',
     },
   });

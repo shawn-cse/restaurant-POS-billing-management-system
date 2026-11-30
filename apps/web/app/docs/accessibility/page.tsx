@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { DocList, DocPage, DocSection } from "@/components/marketing/doc-page";
 
 export const metadata: Metadata = {
-  title: "Accessibility statement — Urban Bite",
-  description: "Urban Bite's accessibility conformance target, testing methodology, and known gaps.",
+  title: "Accessibility statement — UrbanBite",
+  description: "UrbanBite's accessibility conformance target, testing methodology, and known gaps.",
 };
 
 export default function AccessibilityPage() {
@@ -11,13 +11,11 @@ export default function AccessibilityPage() {
     <DocPage title="Accessibility statement" updated="15 August 2026">
       <DocSection heading="Our target">
         <p>
-          Urban Bite targets{" "}
+          UrbanBite targets{" "}
           <strong className="text-foreground">WCAG 2.1 Level AA</strong> across
           this marketing site and the product application (POS, dashboard,
-          kitchen display, settings). This is the standard referenced by
-          India&rsquo;s Rights of Persons with Disabilities Act, 2016 and its
-          associated accessibility rules, and is the de facto baseline for
-          any software sold or deployed in India today.
+          kitchen display, settings) for restaurants operating in Bangladesh and
+          internationally.
         </p>
         <p>
           This statement is a good-faith, current snapshot — not a

@@ -40,13 +40,13 @@ export interface TaxRegimePreset {
 export const TAX_REGIME_PRESETS: Record<TaxRegime, TaxRegimePreset> = {
   INDIA_GST: {
     regime: "INDIA_GST",
-    displayName: "India — GST",
+    displayName: "Tax",
     defaultMode: "INCLUSIVE",
-    taxLabel: "GST",
-    taxIdLabel: "GSTIN",
-    splitCgstSgst: true,
-    exampleRates: "5% / 12% / 18% (typical restaurant slabs)",
-    defaultCountry: "IN",
+    taxLabel: "Tax",
+    taxIdLabel: "Tax ID",
+    splitCgstSgst: false,
+    exampleRates: "5% / 12% / 18% (typical restaurant rates)",
+    defaultCountry: "BD",
   },
   US_SALES_TAX: {
     regime: "US_SALES_TAX",
@@ -86,7 +86,7 @@ export const TAX_REGIME_PRESETS: Record<TaxRegime, TaxRegimePreset> = {
     taxIdLabel: "Tax ID",
     splitCgstSgst: false,
     exampleRates: "Set per menu item",
-    defaultCountry: "IN",
+    defaultCountry: "BD",
   },
 };
 

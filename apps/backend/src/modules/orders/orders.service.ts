@@ -287,7 +287,7 @@ export class OrdersService {
     const totals = computeOrderTotals(lineInputs.map((l) => l.priced));
     if (options.minOrderAmount && totals.subtotal < options.minOrderAmount) {
       throw new BadRequestException(
-        `Minimum order for online ordering is TK. ${options.minOrderAmount}. Your items come to TK. ${totals.subtotal}.`,
+        `Minimum order for online ordering is Tk. ${options.minOrderAmount}. Your items come to Tk. ${totals.subtotal}.`,
       );
     }
 
@@ -344,7 +344,7 @@ export class OrdersService {
         }
         if (totals.subtotal < Number(zone.minOrderAmount)) {
           throw new BadRequestException(
-            `Minimum order for ${zone.name} is TK. ${Number(zone.minOrderAmount)}`,
+            `Minimum order for ${zone.name} is Tk. ${Number(zone.minOrderAmount)}`,
           );
         }
         delivery.deliveryZoneId = zone.id;
@@ -482,7 +482,7 @@ export class OrdersService {
         await this.notifications.notifyByPermission(branchId, 'orders.accept', {
           type: 'order.pending',
           title: 'New online order — accept?',
-          body: `Order ${full.orderNumber} (${full.type.replace('_', ' ')})${who ? ` — ${who}` : ''} · TK. ${Number(full.totalAmount)}`,
+          body: `Order ${full.orderNumber} (${full.type.replace('_', ' ')})${who ? ` — ${who}` : ''} · Tk. ${Number(full.totalAmount)}`,
           entity: 'Order',
           entityId: full.id,
         });

@@ -106,7 +106,7 @@ export function BulkPriceDialog({ branchId, categories }: { branchId: string | n
               }}
               className="h-4 w-4"
             />
-            Round to whole rupees
+            Round to whole taka
           </label>
           {preview && (
             <div className="rounded-lg bg-secondary/40 px-3 py-2 text-sm">

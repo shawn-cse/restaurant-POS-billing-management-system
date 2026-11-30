@@ -33,11 +33,8 @@ export default function LoginPage() {
   const onSubmit = (dto: LoginDto) => {
     setError(null);
     login.mutate(dto, {
-      onSuccess: (data) => {
-        // A delivery rider has no back-office screens: open their deliveries.
-        const user = (data as { user?: { roleName?: string; permissions?: string[] } }).user;
-        const rider = user?.roleName === "DELIVERY_STAFF" && user.permissions?.includes("delivery.rider");
-        router.push(rider ? "/my-deliveries" : "/dashboard");
+      onSuccess: () => {
+        router.push("/dashboard");
       },
       onError: (err) => {
         if (err instanceof ApiError && err.status >= 500) {
@@ -68,7 +65,7 @@ export default function LoginPage() {
             <Logo size={44} />
           </Link>
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-            Urban Bite
+            UrbanBite
           </h1>
           <p className="text-sm text-muted-foreground">Sign in to manage your restaurant</p>
         </div>

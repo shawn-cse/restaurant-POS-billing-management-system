@@ -327,7 +327,7 @@ function GeneralSettingsForm({
                 </button>
               )}
               <p className="text-xs text-muted-foreground">
-                Shows in the app sidebar and login screen instead of the Urban Bite mark.
+                Shows in the app sidebar and login screen instead of the UrbanBite mark.
                 Square, at least 256×256px, PNG with a transparent background works best.
               </p>
             </div>
@@ -614,7 +614,7 @@ function GeneralSettingsForm({
               <Input id="b-phone" value={phone} onChange={(e) => setPhone(e.target.value)} />
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="b-gst">GST number (legacy)</Label>
+              <Label htmlFor="b-gst">Tax number (legacy)</Label>
               <Input id="b-gst" value={gstNumber} onChange={(e) => setGstNumber(e.target.value)} />
             </div>
           </div>

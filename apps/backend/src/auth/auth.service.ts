@@ -366,7 +366,7 @@ export class AuthService {
         update: {},
         create: {
           id: 'demo-restaurant',
-          name: 'Urban Bite',
+          name: 'UrbanBite',
           currency: 'BDT',
         },
       });

@@ -47,7 +47,7 @@ export function buildTicketHtml(t: TicketData): string {
             minimumFractionDigits: 2,
             maximumFractionDigits: 2,
           });
-    return `TK. ${formatted}`;
+    return `Tk. ${formatted}`;
   };
   const date = new Intl.DateTimeFormat(t.locale, { dateStyle: "short", timeStyle: "short" }).format(
     new Date(t.createdAt),

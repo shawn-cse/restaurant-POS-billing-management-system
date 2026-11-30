@@ -12,5 +12,5 @@ export function formatCurrency(
           minimumFractionDigits: 2,
           maximumFractionDigits: 2,
         });
-  return `TK. ${formatted}`;
+  return `Tk. ${formatted}`;
 }

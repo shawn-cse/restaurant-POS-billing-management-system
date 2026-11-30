@@ -696,7 +696,7 @@ export class McpToolsBuilder {
       },
       {
         name: 'gst_report',
-        title: 'GST / tax report',
+        title: 'Tax report',
         description:
           'Taxable value and tax collected, grouped by tax rate, between two dates (YYYY-MM-DD).',
         inputSchema: {
