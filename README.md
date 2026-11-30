@@ -12,7 +12,7 @@ UrbanBite is a self-hosted, web-based restaurant POS and management platform for
 
 ---
 
-## Prerequisites (Windows)
+## Docker Setup
 
 1. Install **VS Code**.
 2. Install **WSL**:
@@ -28,13 +28,7 @@ UrbanBite is a self-hosted, web-based restaurant POS and management platform for
 
 ---
 
-## Docker Setup
-
-- **Web UI:** [http://localhost:9000](http://localhost:9000) (`UrbanBite_Restaurant_Web`)
-- **Backend API:** Port `4000` (`UrbanBite_Restaurant_Backend`)
-- **PostgreSQL:** Port `5432` (`UrbanBite_Restaurant_Postgres`)
-
-### Start / Open Project
+## Start / Open Project
 
 Open project in VS Code and run:
 
@@ -50,8 +44,16 @@ docker compose up -d --build
 
 Open **[http://localhost:9000](http://localhost:9000)** *(or double-click `START-URBAN-BITE.bat` on Windows)*.
 
-### Close / Stop Project
+---
+
+## Close / Stop Project
 
 ```powershell
 docker compose down
 ```
+
+---
+
+## Essential Links
+
+- **Web UI:** [http://localhost:9000](http://localhost:9000) (`UrbanBite_Restaurant_Web`)
