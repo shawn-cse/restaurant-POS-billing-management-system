@@ -38,7 +38,7 @@ export class ProductionReportsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly time: BranchTimeService,
-  ) {}
+  ) { }
 
   private async load(branchId: string, f: ReportFilters) {
     const tz = await this.time.tzForBranch(branchId);
@@ -51,26 +51,26 @@ export class ProductionReportsService {
       status: 'POSTED',
       ...(range ? { producedAt: range } : {}),
       ...(f.batchRef
-        ? { batchRef: { contains: f.batchRef, mode: 'insensitive' } }
+        ? { batchRef: { contains: f.batchRef } }
         : {}),
       ...(f.po
         ? {
-            OR: [
-              { sourcePoNumber: { contains: f.po, mode: 'insensitive' } },
-              { sourceSupplier: { contains: f.po, mode: 'insensitive' } },
-            ],
-          }
+          OR: [
+            { sourcePoNumber: { contains: f.po } },
+            { sourceSupplier: { contains: f.po } },
+          ],
+        }
         : {}),
       ...(f.recipeId ? { recipeId: f.recipeId } : {}),
       AND: [
         ...(f.productId
           ? [
-              {
-                lines: {
-                  some: { ingredientId: f.productId, role: 'OUTPUT' as const },
-                },
+            {
+              lines: {
+                some: { ingredientId: f.productId, role: 'OUTPUT' as const },
               },
-            ]
+            },
+          ]
           : []),
         ...(f.locationId
           ? [{ lines: { some: { locationId: f.locationId } } }]
@@ -119,10 +119,10 @@ export class ProductionReportsService {
           lot: l.lotNumber,
           directTo: l.directToIngredientId
             ? (e.lines.find(
-                (x) =>
-                  x.role === 'OUTPUT' &&
-                  x.ingredientId === l.directToIngredientId,
-              )?.ingredient.name ?? null)
+              (x) =>
+                x.role === 'OUTPUT' &&
+                x.ingredientId === l.directToIngredientId,
+            )?.ingredient.name ?? null)
             : null,
         };
       });
@@ -162,10 +162,10 @@ export class ProductionReportsService {
       sourceSupplier: e.sourceSupplier,
       recipe: e.recipeName
         ? {
-            name: e.recipeName,
-            kind: e.recipeKind,
-            baseOutputQty: snap?.baseOutputQty ?? null,
-          }
+          name: e.recipeName,
+          kind: e.recipeKind,
+          baseOutputQty: snap?.baseOutputQty ?? null,
+        }
         : null,
       costed: e.costed,
       ingredientCost: s(e.ingredientCost, 2),
@@ -180,10 +180,10 @@ export class ProductionReportsService {
       })),
       quality: e.qualityResult
         ? {
-            result: e.qualityResult,
-            grade: e.qualityGrade,
-            notes: e.qualityNotes,
-          }
+          result: e.qualityResult,
+          grade: e.qualityGrade,
+          notes: e.qualityNotes,
+        }
         : null,
       inputs,
       outputs,

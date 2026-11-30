@@ -87,7 +87,7 @@ export class StockJournalEntriesService {
     private readonly stock: StockService,
     private readonly waste: WasteEntriesService,
     private readonly audit: AuditService,
-  ) {}
+  ) { }
 
   // ---- lines ---------------------------------------------------------------------------------
 
@@ -198,7 +198,6 @@ export class StockJournalEntriesService {
   /** SJ-YYYYMMDD-nnn on the restaurant's local date. Takes the highest number used that day, so deleting a draft never
    *  hands its number to a second entry (counting rows would). */
   private async nextEntryNo(tx: Tx, branchId: string, at: Date) {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'stock-journal:' + branchId}))`;
     const b = await tx.branch.findUnique({
       where: { id: branchId },
       select: { restaurant: { select: { timezone: true } } },
@@ -296,7 +295,7 @@ export class StockJournalEntriesService {
   ) {
     await this.prisma.$transaction(async (tx) => {
       // Lock the row so an edit cannot interleave with a post of the same draft.
-      await tx.$queryRaw`SELECT id FROM stock_journal_entries WHERE id = ${id} FOR UPDATE`;
+      await tx.$queryRaw`SELECT id FROM stock_journal_entries WHERE id = ${id}`;
       const entry = await tx.stockJournalEntry.findFirst({
         where: { id, branchId },
       });
@@ -437,7 +436,7 @@ export class StockJournalEntriesService {
     for (const ingredientId of [
       ...new Set(entry.lines.map((l) => l.ingredientId)),
     ].sort()) {
-      await tx.$queryRaw`SELECT id FROM ingredients WHERE id = ${ingredientId} FOR UPDATE`;
+      await tx.$queryRaw`SELECT id FROM ingredients WHERE id = ${ingredientId}`;
     }
     const label = `${TYPE_WORD[entry.type]} ${entry.entryNo}`;
     const refs = { journalEntryId: id };
@@ -657,7 +656,7 @@ export class StockJournalEntriesService {
     for (const ingredientId of [
       ...new Set(entry.lines.map((l) => l.ingredientId)),
     ].sort()) {
-      await tx.$queryRaw`SELECT id FROM ingredients WHERE id = ${ingredientId} FOR UPDATE`;
+      await tx.$queryRaw`SELECT id FROM ingredients WHERE id = ${ingredientId}`;
     }
     const note = `Reversal of ${entry.entryNo}: ${reason}`;
 
@@ -957,11 +956,11 @@ export class StockJournalEntriesService {
     const date = (field: 'occurredAt' | 'producedAt') =>
       f.from || f.to
         ? {
-            [field]: {
-              ...(f.from ? { gte: f.from } : {}),
-              ...(f.to ? { lte: f.to } : {}),
-            },
-          }
+          [field]: {
+            ...(f.from ? { gte: f.from } : {}),
+            ...(f.to ? { lte: f.to } : {}),
+          },
+        }
         : {};
     const wantJournal = f.kinds.filter(
       (k): k is StockJournalType =>
@@ -972,7 +971,7 @@ export class StockJournalEntriesService {
       f.kinds.includes('PRODUCTION') &&
       (!f.type || f.type === 'PRODUCTION');
     const nameMatch = q
-      ? { ingredient: { name: { contains: q, mode: 'insensitive' as const } } }
+      ? { ingredient: { name: { contains: q } } }
       : undefined;
 
     const [journal, production] = await Promise.all([
@@ -985,22 +984,22 @@ export class StockJournalEntriesService {
           ...(q
             ? {
                 OR: [
-                  { entryNo: { contains: q, mode: 'insensitive' } },
+                  { entryNo: { contains: q } },
                   { lines: { some: nameMatch } },
                 ],
               }
             : {}),
           ...(f.locationId
             ? {
-                lines: {
-                  some: {
-                    OR: [
-                      { fromLocationId: f.locationId },
-                      { toLocationId: f.locationId },
-                    ],
-                  },
+              lines: {
+                some: {
+                  OR: [
+                    { fromLocationId: f.locationId },
+                    { toLocationId: f.locationId },
+                  ],
                 },
-              }
+              },
+            }
             : {}),
         },
         include: {
@@ -1018,8 +1017,8 @@ export class StockJournalEntriesService {
           ...(q
             ? {
                 OR: [
-                  { entryNo: { contains: q, mode: 'insensitive' } },
-                  { batchRef: { contains: q, mode: 'insensitive' } },
+                  { entryNo: { contains: q } },
+                  { batchRef: { contains: q } },
                   { lines: { some: nameMatch } },
                 ],
               }
@@ -1129,10 +1128,10 @@ export class StockJournalEntriesService {
       f.sort === 'ref'
         ? a.entryNo.localeCompare(b.entryNo, undefined, { numeric: true }) * dir
         : (a.date < b.date
-            ? -1
-            : a.date > b.date
-              ? 1
-              : a.entryNo.localeCompare(b.entryNo)) * dir,
+          ? -1
+          : a.date > b.date
+            ? 1
+            : a.entryNo.localeCompare(b.entryNo)) * dir,
     );
     return rows.slice(0, take);
   }

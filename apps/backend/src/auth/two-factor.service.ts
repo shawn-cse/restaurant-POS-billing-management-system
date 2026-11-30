@@ -5,8 +5,10 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
+import type { Prisma } from '@prisma/client';
 import type { SessionUser } from '@urbanbite/types';
 import { AuditService } from '../audit/audit.service';
+import { asStringArray } from '../common/utils/json-array';
 import {
   assertMayManageRole,
   userCeilingSubject,
@@ -29,7 +31,7 @@ interface TwoFactorUser {
   id: string;
   twoFactorEnabled: boolean;
   twoFactorSecret: string | null;
-  twoFactorRecoveryHashes: string[];
+  twoFactorRecoveryHashes: Prisma.JsonValue;
   twoFactorLastStep: number | null;
 }
 
@@ -47,7 +49,7 @@ export class TwoFactorService {
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
     private readonly audit: AuditService,
-  ) {}
+  ) { }
 
   private get keyMaterial() {
     return (
@@ -124,17 +126,24 @@ export class TwoFactorService {
 
   private async consumeRecoveryCode(user: TwoFactorUser, input: string) {
     const normalised = input.toUpperCase().replace(/[\s-]/g, '');
-    for (const hash of user.twoFactorRecoveryHashes) {
+    const hashes = asStringArray(user.twoFactorRecoveryHashes);
+    for (const hash of hashes) {
       if (await bcrypt.compare(normalised, hash)) {
-        const { count } = await this.prisma.user.updateMany({
-          where: { id: user.id, twoFactorRecoveryHashes: { has: hash } },
-          data: {
-            twoFactorRecoveryHashes: user.twoFactorRecoveryHashes.filter(
-              (h) => h !== hash,
-            ),
-          },
+        return this.prisma.$transaction(async (tx) => {
+          const fresh = await tx.user.findUnique({
+            where: { id: user.id },
+            select: { twoFactorRecoveryHashes: true },
+          });
+          const latestHashes = asStringArray(fresh?.twoFactorRecoveryHashes);
+          if (!latestHashes.includes(hash)) return false;
+          await tx.user.update({
+            where: { id: user.id },
+            data: {
+              twoFactorRecoveryHashes: latestHashes.filter((h) => h !== hash),
+            },
+          });
+          return true;
         });
-        return count === 1;
       }
     }
     return false;
@@ -147,7 +156,7 @@ export class TwoFactorService {
     });
     return {
       enabled: u.twoFactorEnabled,
-      recoveryCodesLeft: u.twoFactorRecoveryHashes.length,
+      recoveryCodesLeft: asStringArray(u.twoFactorRecoveryHashes).length,
     };
   }
 

@@ -76,7 +76,7 @@ export class ProductionService {
     private readonly prisma: PrismaService,
     private readonly stock: StockService,
     private readonly audit: AuditService,
-  ) {}
+  ) { }
 
   // ---- line handling -----------------------------------------------------------------------
 
@@ -189,8 +189,8 @@ export class ProductionService {
         directTo: l.role === 'INPUT' ? (l.directToIngredientId ?? null) : null,
         percent:
           l.role === 'OUTPUT' &&
-          l.allocationPercent !== undefined &&
-          l.allocationPercent !== ''
+            l.allocationPercent !== undefined &&
+            l.allocationPercent !== ''
             ? Dec(l.allocationPercent)
             : null,
       };
@@ -333,9 +333,8 @@ export class ProductionService {
     branchId: string,
     at: Date,
   ): Promise<string> {
-    // One writer at a time per branch, so two phones cannot both take PR-...-003.
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'production:' + branchId}))`;
-    // The voucher number carries the restaurant's local date (Asia/Kolkata unless it set another zone).
+    // Serialized at the PrismaService transaction queue level on SQLite.
+    // The voucher number carries the restaurant's local date.
     const b = await tx.branch.findUnique({
       where: { id: branchId },
       select: { restaurant: { select: { timezone: true } } },
@@ -428,12 +427,12 @@ export class ProductionService {
       const levelOf = (l: ResolvedLine) =>
         l.locationId
           ? Dec(
-              levels.find(
-                (x) =>
-                  x.ingredientId === l.ingredientId &&
-                  x.locationId === l.locationId,
-              )?.quantity ?? 0,
-            )
+            levels.find(
+              (x) =>
+                x.ingredientId === l.ingredientId &&
+                x.locationId === l.locationId,
+            )?.quantity ?? 0,
+          )
           : null;
       const inputs = lines.filter((l) => l.role === 'INPUT');
       const outs = lines.filter((l) => l.role === 'OUTPUT');
@@ -470,20 +469,20 @@ export class ProductionService {
           rateSource: l.rate ? 'typed' : r ? 'average cost' : 'missing',
           lineCost: r
             ? l.quantity
-                .mul(r)
-                .toDecimalPlaces(4, Prisma.Decimal.ROUND_HALF_UP)
-                .toString()
+              .mul(r)
+              .toDecimalPlaces(4, Prisma.Decimal.ROUND_HALF_UP)
+              .toString()
             : null,
           expected: exp ? exp.toString() : null,
           variance: exp ? l.quantity.minus(exp).toString() : null,
           variancePercent:
             exp && exp.gt(0)
               ? l.quantity
-                  .minus(exp)
-                  .div(exp)
-                  .mul(100)
-                  .toDecimalPlaces(1)
-                  .toString()
+                .minus(exp)
+                .div(exp)
+                .mul(100)
+                .toDecimalPlaces(1)
+                .toString()
               : null,
         };
       });
@@ -526,10 +525,10 @@ export class ProductionService {
           yieldPercent:
             l.expected && l.expected.gt(0)
               ? l.quantity
-                  .div(l.expected)
-                  .mul(100)
-                  .toDecimalPlaces(1)
-                  .toString()
+                .div(l.expected)
+                .mul(100)
+                .toDecimalPlaces(1)
+                .toString()
               : null,
           percent: a?.percent.toString() ?? null,
           directMaterial: a?.directMaterial.toString() ?? null,
@@ -917,12 +916,12 @@ export class ProductionService {
           entryNo: e.entryNo,
           before: e.qualityResult
             ? {
-                result: e.qualityResult,
-                grade: e.qualityGrade,
-                notes: e.qualityNotes,
-                by: e.qualityById,
-                at: e.qualityAt,
-              }
+              result: e.qualityResult,
+              grade: e.qualityGrade,
+              notes: e.qualityNotes,
+              by: e.qualityById,
+              at: e.qualityAt,
+            }
             : null,
           after: { result: dto.result, grade, notes },
         },
@@ -958,7 +957,7 @@ export class ProductionService {
     const ids = [...new Set(entry.lines.map((l) => l.ingredientId))].sort();
     // Lock in a fixed order so two batches sharing an ingredient cannot deadlock.
     for (const ingredientId of ids) {
-      await tx.$queryRaw`SELECT id FROM ingredients WHERE id = ${ingredientId} FOR UPDATE`;
+      await tx.$queryRaw`SELECT id FROM ingredients WHERE id = ${ingredientId}`;
     }
     const refs = { productionEntryId: id, deviceId };
 
@@ -991,7 +990,7 @@ export class ProductionService {
             rate,
             directTo: l.directToIngredientId
               ? (outs.find((o) => o.ingredientId === l.directToIngredientId)
-                  ?.id ?? null)
+                ?.id ?? null)
               : null,
           };
         }),
@@ -1125,10 +1124,10 @@ export class ProductionService {
         ? oldStock.lte(0)
           ? unitCost
           : oldStock
-              .mul(ing.costPerUnit)
-              .plus(l.quantity.mul(unitCost))
-              .div(oldStock.plus(l.quantity))
-              .toDecimalPlaces(4, Prisma.Decimal.ROUND_HALF_UP)
+            .mul(ing.costPerUnit)
+            .plus(l.quantity.mul(unitCost))
+            .div(oldStock.plus(l.quantity))
+            .toDecimalPlaces(4, Prisma.Decimal.ROUND_HALF_UP)
         : null;
       await tx.ingredient.update({
         where: { id: l.ingredientId },
@@ -1145,7 +1144,7 @@ export class ProductionService {
         throw new ForbiddenException(
           'Changing a menu price needs the menu price permission.',
         );
-      await tx.$queryRaw`SELECT id FROM menu_items WHERE id = ${entry.priceMenuItemId} FOR UPDATE`;
+      await tx.$queryRaw`SELECT id FROM menu_items WHERE id = ${entry.priceMenuItemId}`;
       const mi = await tx.menuItem.findFirst({
         where: { id: entry.priceMenuItemId, branchId },
       });
@@ -1199,10 +1198,10 @@ export class ProductionService {
       const outId = entry.lines.find((x) => x.role === 'OUTPUT')?.ingredientId;
       const mi = outId
         ? await tx.menuItem.findFirst({
-            where: { branchId, stockIngredientId: outId },
-            orderBy: { id: 'asc' },
-            select: { id: true, price: true },
-          })
+          where: { branchId, stockIngredientId: outId },
+          orderBy: { id: 'asc' },
+          select: { id: true, price: true },
+        })
         : null;
       if (mi)
         await tx.productionEntry.update({
@@ -1257,7 +1256,7 @@ export class ProductionService {
     });
     const ids = [...new Set(entry.lines.map((l) => l.ingredientId))].sort();
     for (const ingredientId of ids) {
-      await tx.$queryRaw`SELECT id FROM ingredients WHERE id = ${ingredientId} FOR UPDATE`;
+      await tx.$queryRaw`SELECT id FROM ingredients WHERE id = ${ingredientId}`;
     }
     const moves = await tx.stockMovement.findMany({
       where: {
@@ -1419,11 +1418,11 @@ export class ProductionService {
       ...(f.employeeId ? { responsibleId: f.employeeId } : {}),
       ...(f.from || f.to
         ? {
-            producedAt: {
-              ...(f.from ? { gte: f.from } : {}),
-              ...(f.to ? { lte: f.to } : {}),
-            },
-          }
+          producedAt: {
+            ...(f.from ? { gte: f.from } : {}),
+            ...(f.to ? { lte: f.to } : {}),
+          },
+        }
         : {}),
       ...(f.productId
         ? { lines: { some: { ingredientId: f.productId, role: 'OUTPUT' } } }

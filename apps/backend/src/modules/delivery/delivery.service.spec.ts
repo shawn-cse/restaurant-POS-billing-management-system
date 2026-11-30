@@ -18,6 +18,11 @@ function setup(order: Record<string, unknown> | null, zoneClash = false) {
       findFirst: jest
         .fn()
         .mockResolvedValue(zoneClash ? { name: 'Central' } : null),
+      findMany: jest
+        .fn()
+        .mockResolvedValue(
+          zoneClash ? [{ name: 'Central', pincodes: ['700001'] }] : [],
+        ),
       create: jest.fn().mockResolvedValue({ id: 'z1' }),
     },
   };

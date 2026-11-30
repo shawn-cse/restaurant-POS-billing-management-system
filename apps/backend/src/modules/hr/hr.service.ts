@@ -32,7 +32,7 @@ export class HrService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly time: BranchTimeService,
-  ) {}
+  ) { }
 
   private async assertStaffInBranch(branchId: string, userId: string) {
     const link = await this.prisma.userBranch.findFirst({
@@ -58,11 +58,11 @@ export class HrService {
         ...(userId ? { userId } : {}),
         ...(from || to
           ? {
-              startsAt: {
-                ...(from ? { gte: r.gte } : {}),
-                ...(to ? { lt: r.lt } : {}),
-              },
-            }
+            startsAt: {
+              ...(from ? { gte: r.gte } : {}),
+              ...(to ? { lt: r.lt } : {}),
+            },
+          }
           : {}),
       },
       include: { user: USER },
@@ -143,8 +143,8 @@ export class HrService {
       where: {
         branchId,
         ...(status === 'PENDING' ||
-        status === 'APPROVED' ||
-        status === 'REJECTED'
+          status === 'APPROVED' ||
+          status === 'REJECTED'
           ? { status }
           : {}),
       },
@@ -465,7 +465,6 @@ export class HrService {
     // for the same period could both pass it. Serialise runs per branch and
     // check again inside the lock so a period is only ever paid for once.
     return this.prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'payroll:' + branchId}))`;
       const again = await tx.payrollRun.findFirst({
         where: {
           branchId,
@@ -523,7 +522,7 @@ export class HrService {
       if (run.status !== 'DRAFT')
         throw new BadRequestException(
           'Only a draft payroll can be adjusted - this one is ' +
-            run.status.toLowerCase(),
+          run.status.toLowerCase(),
         );
       const line = await tx.payrollLine.findFirst({ where: { runId, userId } });
       if (!line) throw new NotFoundException('That person is not on this run');

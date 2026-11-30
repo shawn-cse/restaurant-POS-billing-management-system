@@ -36,7 +36,7 @@ test("is laid out for 80 mm paper and formats money for the locale/currency", ()
   const html = buildTicketHtml(base);
   assert.ok(html.includes("size: 80mm auto"));
   assert.ok(html.includes("width: 80mm"));
-  assert.match(html, /TK\.\s*3\.5/);
+  assert.match(html, /Tk\.\s*3\.5/);
   assert.ok(html.includes("Incluye IVA"));
 });
 

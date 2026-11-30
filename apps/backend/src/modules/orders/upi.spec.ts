@@ -12,7 +12,7 @@ const base = {
 describe('UPI QR on the bill', () => {
   it('builds an NPCI deep link with the exact amount', () => {
     const uri = buildUpiUri({ vpa: 'a@b', name: 'My Shop', amount: 12.5 });
-    expect(uri).toBe('upi://pay?pa=a%40b&pn=My%20Shop&am=12.50&cu=INR');
+    expect(uri).toBe('upi://pay?pa=a%40b&pn=My%20Shop&am=12.50&cu=BDT');
   });
 
   it('only appears on an unpaid bill with a UPI id and an amount due', () => {

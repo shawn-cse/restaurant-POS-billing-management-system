@@ -19,6 +19,8 @@
     "nextjs"
   ],
   "scripts": {
+    "postinstall": "pnpm --filter @urbanbite/types build && pnpm --filter @urbanbite/backend exec prisma generate",
+    "predev": "node scripts/bootstrap.mjs",
     "dev": "turbo run dev",
     "build": "turbo run build",
     "lint": "turbo run lint",

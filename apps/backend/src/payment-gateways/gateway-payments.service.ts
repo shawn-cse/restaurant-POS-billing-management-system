@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import type { GatewayPayment } from '@prisma/client';
 import { round2 } from '../modules/orders/pricing';
+import { asStringArray } from '../common/utils/json-array';
 import { PrismaService } from '../prisma/prisma.service';
 import { OrdersService } from '../modules/orders/orders.service';
 import {
@@ -26,7 +27,7 @@ const REUSE_WINDOW_MS = 30 * 60_000;
 // The public return page may be refreshed; never hit the provider more than once in this window per payment.
 const MIN_REFRESH_GAP_MS = 2_000;
 
-export class WebhookRejected extends Error {}
+export class WebhookRejected extends Error { }
 
 @Injectable()
 export class GatewayPaymentsService {
@@ -37,7 +38,7 @@ export class GatewayPaymentsService {
     private readonly prisma: PrismaService,
     private readonly gateways: PaymentGatewaysService,
     private readonly orders: OrdersService,
-  ) {}
+  ) { }
 
   // ----- URLs ----------------------------------------------------------------
 
@@ -76,7 +77,7 @@ export class GatewayPaymentsService {
     }
     const { connection, adapter } = active;
     const mode: GatewayModeKey = connection.mode;
-    const keys = mode === 'TEST' ? connection.testKeys : connection.liveKeys;
+    const keys = asStringArray(mode === 'TEST' ? connection.testKeys : connection.liveKeys);
     if (
       !adapter.fields
         .filter((f) => f.required)
@@ -533,9 +534,9 @@ export class GatewayPaymentsService {
         data: definite
           ? { status: 'FAILED', note: msg.slice(0, 300) }
           : {
-              status: 'NEEDS_REVIEW',
-              note: 'The provider did not answer, so it is unknown whether the refund went through. Check the provider dashboard before trying again.',
-            },
+            status: 'NEEDS_REVIEW',
+            note: 'The provider did not answer, so it is unknown whether the refund went through. Check the provider dashboard before trying again.',
+          },
       });
       throw new BadRequestException(
         definite
@@ -657,10 +658,7 @@ export class GatewayPaymentsService {
   async activeSummary(restaurantId: string) {
     const a = await this.gateways.active(restaurantId);
     if (!a) return null;
-    const keys =
-      a.connection.mode === 'TEST'
-        ? a.connection.testKeys
-        : a.connection.liveKeys;
+    const keys = asStringArray(a.connection.mode === 'TEST' ? a.connection.testKeys : a.connection.liveKeys);
     const ready = a.adapter.fields
       .filter((f) => f.required)
       .every((f) => keys.includes(f.key));

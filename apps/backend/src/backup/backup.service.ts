@@ -49,6 +49,18 @@ function mask(value: string): string {
   return value.length <= 4 ? '****' : `****${value.slice(-4)}`;
 }
 
+function resolveSqliteDbPath(): string {
+  const url = process.env.DATABASE_URL ?? 'file:../data/urbanbite.db';
+  if (!url.startsWith('file:')) {
+    throw new BadRequestException(
+      'SQLite backup requires a file: DATABASE_URL',
+    );
+  }
+  const filePart = url.slice('file:'.length).split('?')[0];
+  if (path.isAbsolute(filePart)) return filePart;
+  return path.resolve(process.cwd(), 'prisma', filePart);
+}
+
 /**
  * Full-instance backup (Postgres + the uploads volume) to any S3-compatible
  * bucket, ported from zulivio's real, working `backup/` module
@@ -79,7 +91,7 @@ export class BackupService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly notifications: NotificationsService,
-  ) {}
+  ) { }
 
   private async getConfig(): Promise<EffectiveConfig | null> {
     const row = await this.prisma.backupConfig.findUnique({
@@ -135,6 +147,53 @@ export class BackupService {
     return config;
   }
 
+  private async dumpSqliteDatabase(destPath: string) {
+    await fs.rm(destPath, { force: true });
+    const escaped = destPath.replace(/'/g, "''");
+    await this.prisma.$executeRawUnsafe(`VACUUM INTO '${escaped}'`);
+  }
+
+  private async restoreSqliteDatabase(sourcePath: string) {
+    const fd = await fs.open(sourcePath, 'r');
+    try {
+      const header = Buffer.alloc(16);
+      await fd.read(header, 0, 16, 0);
+      if (header.toString('utf8', 0, 15) !== 'SQLite format 3') {
+        throw new BadRequestException(
+          'Backup file is not a valid SQLite database',
+        );
+      }
+    } finally {
+      await fd.close();
+    }
+
+    const dbPath = resolveSqliteDbPath();
+    const backupsDir = path.join(path.dirname(dbPath), 'backups');
+    await fs.mkdir(backupsDir, { recursive: true });
+    const safetyBackup = path.join(
+      backupsDir,
+      `pre-restore-${new Date().toISOString().replace(/[:.]/g, '-')}.db`,
+    );
+
+    if (fsSync.existsSync(dbPath)) {
+      await this.dumpSqliteDatabase(safetyBackup);
+    }
+
+    await this.prisma.$disconnect();
+    try {
+      await fs.copyFile(sourcePath, dbPath);
+      await fs.rm(`${dbPath}-wal`, { force: true });
+      await fs.rm(`${dbPath}-shm`, { force: true });
+      await this.prisma.onModuleInit();
+    } catch (err) {
+      if (fsSync.existsSync(safetyBackup)) {
+        await fs.copyFile(safetyBackup, dbPath).catch(() => undefined);
+      }
+      await this.prisma.onModuleInit().catch(() => undefined);
+      throw err;
+    }
+  }
+
   private s3Client(config: EffectiveConfig): S3Client {
     return new S3Client({
       endpoint: config.endpoint,
@@ -185,9 +244,9 @@ export class BackupService {
     const nextScheduledAt =
       config && lastVerified?.verifiedAt
         ? new Date(
-            lastVerified.verifiedAt.getTime() +
-              config.intervalDays * 24 * 60 * 60 * 1000,
-          )
+          lastVerified.verifiedAt.getTime() +
+          config.intervalDays * 24 * 60 * 60 * 1000,
+        )
         : null;
 
     return {
@@ -324,7 +383,7 @@ export class BackupService {
     const due =
       !last?.verifiedAt ||
       Date.now() - last.verifiedAt.getTime() >=
-        config.intervalDays * 24 * 60 * 60 * 1000;
+      config.intervalDays * 24 * 60 * 60 * 1000;
     if (!due) return;
 
     this.logger.log(
@@ -362,14 +421,7 @@ export class BackupService {
     }
 
     try {
-      // Custom format: compressed single file, restorable with
-      // `pg_restore --clean --if-exists` for a clean overwrite on restore.
-      await execFileAsync('pg_dump', [
-        '--format=custom',
-        '--file',
-        dbDumpPath,
-        process.env.DATABASE_URL!,
-      ]);
+      await this.dumpSqliteDatabase(dbDumpPath);
 
       const uploadsExist = fsSync.existsSync(uploadRoot);
       if (uploadsExist) {
@@ -564,12 +616,7 @@ export class BackupService {
     );
     try {
       const dbDumpPath = path.join(workDir, 'db.dump');
-      await execFileAsync('pg_dump', [
-        '--format=custom',
-        '--file',
-        dbDumpPath,
-        process.env.DATABASE_URL!,
-      ]);
+      await this.dumpSqliteDatabase(dbDumpPath);
       const uploadRoot = uploadsDir();
       let uploadsArchivePath: string | null = null;
       if (fsSync.existsSync(uploadRoot)) {
@@ -674,14 +721,7 @@ export class BackupService {
           path.basename(uploadRoot),
         );
       }
-      await execFileAsync('pg_restore', [
-        '--clean',
-        '--if-exists',
-        '--no-owner',
-        '--dbname',
-        process.env.DATABASE_URL!,
-        dbDumpPath,
-      ]);
+      await this.restoreSqliteDatabase(dbDumpPath);
 
       if (record.s3KeyUploads) {
         // Empty uploadRoot's contents rather than removing the directory

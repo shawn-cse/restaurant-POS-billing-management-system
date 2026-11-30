@@ -36,7 +36,7 @@ const GRANT_WHEN_CREATED: Record<string, string[]> = {
 export class PermissionsSyncService implements OnModuleInit {
   private readonly logger = new Logger(PermissionsSyncService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   async onModuleInit() {
     await this.sync();
@@ -60,10 +60,17 @@ export class PermissionsSyncService implements OnModuleInit {
           where: { name: { in: roleNames } },
           select: { id: true },
         });
-        await this.prisma.rolePermission.createMany({
-          data: roles.map((r) => ({ roleId: r.id, permissionId: row.id })),
-          skipDuplicates: true,
+        const existing = await this.prisma.rolePermission.findMany({
+          where: { permissionId: row.id },
+          select: { roleId: true },
         });
+        const existingRoleIds = new Set(existing.map((e) => e.roleId));
+        const toGrant = roles.filter((r) => !existingRoleIds.has(r.id));
+        if (toGrant.length > 0) {
+          await this.prisma.rolePermission.createMany({
+            data: toGrant.map((r) => ({ roleId: r.id, permissionId: row.id })),
+          });
+        }
         this.logger.log(
           `Granted new permission ${permission.key} to ${roles.length} ${roleNames.join('/')} role(s)`,
         );
@@ -83,7 +90,6 @@ export class PermissionsSyncService implements OnModuleInit {
 
       await this.prisma.rolePermission.createMany({
         data: missing.map((p) => ({ roleId: role.id, permissionId: p.id })),
-        skipDuplicates: true,
       });
       this.logger.log(
         `Backfilled ${missing.length} new permission(s) onto role ${role.id} (${role.name})`,

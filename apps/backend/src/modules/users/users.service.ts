@@ -49,7 +49,7 @@ export class UsersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
-  ) {}
+  ) { }
 
   list(restaurantId: string) {
     return this.prisma.user.findMany({
@@ -82,10 +82,11 @@ export class UsersService {
 
     if (dto.username) {
       const normalized = dto.username.trim().toLowerCase();
-      const existingUser = await this.prisma.user.findFirst({
-        where: { username: { equals: normalized, mode: 'insensitive' } },
+      const candidates = await this.prisma.user.findMany({
+        where: { username: { contains: normalized } },
+        select: { username: true },
       });
-      if (existingUser) {
+      if (candidates.some((u) => u.username?.toLowerCase() === normalized)) {
         throw new ConflictException(
           'A staff account with this username already exists',
         );
@@ -189,13 +190,14 @@ export class UsersService {
 
     if (dto.username && dto.username !== existing.username) {
       const normalized = dto.username.trim().toLowerCase();
-      const duplicate = await this.prisma.user.findFirst({
+      const candidates = await this.prisma.user.findMany({
         where: {
-          username: { equals: normalized, mode: 'insensitive' },
+          username: { contains: normalized },
           id: { not: id },
         },
+        select: { username: true },
       });
-      if (duplicate) {
+      if (candidates.some((u) => u.username?.toLowerCase() === normalized)) {
         throw new ConflictException(
           'A staff account with this username already exists',
         );
@@ -221,11 +223,11 @@ export class UsersService {
         ...(passwordHash ? { sessionsValidFrom: new Date() } : {}),
         ...(dto.branchIds
           ? {
-              branches: {
-                deleteMany: {},
-                create: dto.branchIds.map((branchId) => ({ branchId })),
-              },
-            }
+            branches: {
+              deleteMany: {},
+              create: dto.branchIds.map((branchId) => ({ branchId })),
+            },
+          }
           : {}),
       },
       select: SELECT,

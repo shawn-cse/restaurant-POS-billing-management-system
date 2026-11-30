@@ -11,6 +11,7 @@ import { ConfigService } from '@nestjs/config';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import type { Prisma } from '@prisma/client';
 import { openSecret, sealSecret } from '../../auth/totp';
+import { asStringArray } from '../../common/utils/json-array';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
   netOptionsFromEnv,
@@ -40,7 +41,7 @@ export class WebhooksService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
-  ) {}
+  ) { }
 
   private get keyMaterial() {
     return (
@@ -79,21 +80,21 @@ export class WebhooksService {
       select: { restaurantId: true },
     });
     if (!branch) return false;
-    const n = await this.prisma.webhookEndpoint.count({
-      where: {
-        restaurantId: branch.restaurantId,
-        isActive: true,
-        events: { has: event },
-      },
+    const endpoints = await this.prisma.webhookEndpoint.findMany({
+      where: { restaurantId: branch.restaurantId, isActive: true },
+      select: { events: true },
     });
-    return n > 0;
+    return endpoints.some((e) => asStringArray(e.events).includes(event));
   }
 
   async emit(restaurantId: string, event: WebhookEvent, data: object) {
-    const endpoints = await this.prisma.webhookEndpoint.findMany({
-      where: { restaurantId, isActive: true, events: { has: event } },
-      select: { id: true },
+    const allEndpoints = await this.prisma.webhookEndpoint.findMany({
+      where: { restaurantId, isActive: true },
+      select: { id: true, events: true },
     });
+    const endpoints = allEndpoints.filter((e) =>
+      asStringArray(e.events).includes(event),
+    );
     if (endpoints.length === 0) return;
     const payload = {
       event,

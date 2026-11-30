@@ -32,7 +32,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
     private readonly twoFactor: TwoFactorService,
-  ) {}
+  ) { }
 
   private toSessionUser(user: {
     id: string;
@@ -120,21 +120,29 @@ export class AuthService {
     const id = dto.email.trim();
     let user: Awaited<ReturnType<typeof this.findLoginCandidate>> = null;
 
-    // Search by username or email (case-insensitive)
+    // Search by username or email (case-insensitive on SQLite)
+    const idLower = id.toLowerCase();
     const candidates = await this.prisma.user.findMany({
       where: {
         isActive: true,
         OR: [
-          { email: { equals: id, mode: 'insensitive' } },
-          { username: { equals: id, mode: 'insensitive' } },
+          { email: id },
+          { email: idLower },
+          { username: id },
+          { username: idLower },
+          { email: { contains: id } },
+          { username: { contains: id } },
         ],
       },
       include,
       orderBy: { createdAt: 'asc' },
-      take: 10,
+      take: 25,
     });
     for (const u of candidates) {
-      if (await bcrypt.compare(dto.password, u.passwordHash)) {
+      const match =
+        u.email?.toLowerCase() === idLower ||
+        u.username?.toLowerCase() === idLower;
+      if (match && (await bcrypt.compare(dto.password, u.passwordHash))) {
         user = u;
         break;
       }

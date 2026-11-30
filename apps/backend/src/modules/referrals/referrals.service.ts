@@ -21,7 +21,7 @@ export type AttachResult =
 
 @Injectable()
 export class ReferralsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   async config(restaurantId: string) {
     const r = await this.prisma.restaurant.findUniqueOrThrow({
@@ -312,8 +312,13 @@ export class ReferralsService {
         idempotencyKey: `redeem:${a.orderId}`,
       });
     }
-    if (rows.length)
-      await tx.pointsLedger.createMany({ data: rows, skipDuplicates: true });
+    for (const row of rows) {
+      await tx.pointsLedger.upsert({
+        where: { idempotencyKey: row.idempotencyKey },
+        update: {},
+        create: row,
+      });
+    }
   }
 
   /** Everything a customer-facing screen needs: balance, value, rewards, share link data. */

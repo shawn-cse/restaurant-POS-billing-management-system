@@ -12,78 +12,44 @@ UrbanBite is a self-hosted, web-based restaurant POS and management platform for
 
 ---
 
-## Docker Setup
+## Prerequisites
 
-1. Install **VS Code**.
-2. Install **WSL**:
-   ```powershell
-   wsl --install
-   ```
-3. **Restart your computer.**
-4. Install **Docker Desktop**:
-   ```powershell
-   winget install -e --id Docker.DockerDesktop
-   ```
-5. **Launch Docker Desktop.**
+- **Node.js 22 LTS**
+- **pnpm** (`corepack enable`)
+
+No Docker, WSL, or separate database server is required — UrbanBite uses an embedded **SQLite** database stored persistently in `apps/backend/data/urbanbite.db`.
 
 ---
 
-## Start / Open Project
+## Quick Start
 
-Open project in VS Code and run:
-
-```powershell
-Copy-Item .env.example .env
+```bash
+pnpm install
+pnpm dev
 ```
 
-Build and start containers:
+On startup, `pnpm dev` automatically:
+1. Creates `apps/backend/.env` with a generated `JWT_SECRET` and SQLite configuration (if not already present).
+2. Creates local data folders (`apps/backend/data/{uploads,backups,state}`).
+3. Runs SQLite database migrations (`prisma migrate deploy`).
+4. Seeds roles, permissions, default restaurant/branch, demo data, and the `admin` account.
+5. Starts the backend API (`http://localhost:4001`) and Next.js frontend (`http://localhost:3000`).
 
-```powershell
-docker compose up -d --build
-```
-
-Open **[http://localhost:9000](http://localhost:9000)** *(or double-click `START-URBAN-BITE.bat` on Windows)*.
-
----
-
-## Close / Stop Project
-
-```powershell
-docker compose down
-```
+Open **[http://localhost:3000](http://localhost:3000)** in your browser.
 
 ---
 
-## Essential Links
+## Useful Commands
 
-- **Web UI (Docker):** [http://localhost:9000](http://localhost:9000) (`UrbanBite_Restaurant_Web`)
+- **Run tests:** `pnpm test`
+- **Typecheck:** `pnpm typecheck`
+- **Build all apps:** `pnpm build`
 
 ---
 
-## Setup Without Docker (Local Development)
+## Data & Backups
 
-### Prerequisites
-- **Node.js 22+** and **pnpm** (`corepack enable`)
-- **PostgreSQL 16** running locally on port `5432` (with an empty database, e.g. `urbanbite_restaurant`)
-
-### Steps
-
-1. **Configure backend environment:**
-   ```powershell
-   Copy-Item apps/backend/.env.example apps/backend/.env
-   ```
-   In `apps/backend/.env`, set your PostgreSQL `DATABASE_URL`, a 32+ character `JWT_SECRET`, and `CORS_ORIGIN="http://localhost:3000"`.
-
-2. **Install dependencies, build shared types, and set up the database:**
-   ```powershell
-   pnpm install
-   pnpm --filter @urbanbite/types build
-   pnpm --filter @urbanbite/backend exec prisma generate
-   pnpm --filter @urbanbite/backend exec prisma migrate deploy
-   ```
-
-3. **Start backend and frontend:**
-   ```powershell
-   pnpm dev
-   ```
-   Open **[http://localhost:3000](http://localhost:3000)** and sign in with `admin` / `abc123`.
+- **Database file:** `apps/backend/data/urbanbite.db` (persisted across restarts in WAL mode)
+- **Uploaded images:** `apps/backend/data/uploads/`
+- **Pre-restore safety backups:** `apps/backend/data/backups/`
+- **Original PostgreSQL migrations backup:** `apps/backend/prisma/migrations_postgres_backup/`

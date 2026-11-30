@@ -50,7 +50,7 @@ export class StockJournalService {
       if (dup) return dup;
     }
     return this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM ingredients WHERE id = ${dto.ingredientId} FOR UPDATE`;
+      await tx.$queryRaw`SELECT id FROM ingredients WHERE id = ${dto.ingredientId}`;
       const ing = await tx.ingredient.findFirst({
         where: { id: dto.ingredientId, branchId },
       });
@@ -160,7 +160,7 @@ export class StockJournalService {
       if (ids.length !== dto.lines.length)
         throw new BadRequestException('An item is on the sheet twice');
       for (const id of ids)
-        await tx.$queryRaw`SELECT id FROM ingredients WHERE id = ${id} FOR UPDATE`;
+        await tx.$queryRaw`SELECT id FROM ingredients WHERE id = ${id}`;
       const items = await tx.ingredient.findMany({
         where: { id: { in: ids }, branchId },
       });
@@ -409,7 +409,7 @@ export class StockJournalService {
   /** Signed correction, reason mandatory, never below zero. */
   async adjust(branchId: string, userId: string, dto: JournalAdjustmentDto) {
     return this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM ingredients WHERE id = ${dto.ingredientId} FOR UPDATE`;
+      await tx.$queryRaw`SELECT id FROM ingredients WHERE id = ${dto.ingredientId}`;
       const ing = await tx.ingredient.findFirst({
         where: { id: dto.ingredientId, branchId },
       });

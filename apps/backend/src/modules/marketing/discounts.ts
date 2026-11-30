@@ -3,6 +3,8 @@
 export const round2 = (n: number) =>
   Math.round((n + Number.EPSILON) * 100) / 100;
 
+import { asNumberArray } from '../../common/utils/json-array';
+
 export interface CouponRule {
   kind: 'PERCENT' | 'FLAT';
   value: number;
@@ -74,7 +76,7 @@ export function promotionActive(
 ): boolean {
   return (
     p.isActive &&
-    p.daysOfWeek.includes(day) &&
+    asNumberArray(p.daysOfWeek).includes(day) &&
     minute >= p.startMinute &&
     minute < p.endMinute
   );

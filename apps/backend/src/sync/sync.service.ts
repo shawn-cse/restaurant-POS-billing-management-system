@@ -52,7 +52,7 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
   private timer: NodeJS.Timeout | null = null;
   private running: Promise<unknown> | null = null;
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   async onModuleInit() {
     await this.prisma.$queryRawUnsafe('SELECT sync_install_triggers()');
@@ -429,7 +429,7 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
       await this.testConnection(s.serverUrl!, s.apiKey!);
 
       let since = s.lastPullSeq;
-      for (;;) {
+      for (; ;) {
         const page = await this.call<{
           changes: SyncChange[];
           nextSeq: string;
@@ -450,7 +450,7 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
       }
 
       let pushedTo = s.lastPushSeq;
-      for (;;) {
+      for (; ;) {
         const rows = await this.prisma.$queryRawUnsafe<
           {
             seq: string;

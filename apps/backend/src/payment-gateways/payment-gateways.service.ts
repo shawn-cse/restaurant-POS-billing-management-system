@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import type { GatewayMode, PaymentGatewayConnection } from '@prisma/client';
 import { decryptSecret, encryptSecret } from '../integration-hub/secret-box';
+import { asStringArray } from '../common/utils/json-array';
 import { PrismaService } from '../prisma/prisma.service';
 import type { GatewayContext, PaymentGatewayAdapter } from './adapters/adapter';
 import { getAdapter, listAdapters } from './adapters/registry';
@@ -44,7 +45,7 @@ export interface ConnectionView {
 @Injectable()
 export class PaymentGatewaysService implements OnModuleInit {
   private readonly logger = new Logger(PaymentGatewaysService.name);
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   /** Refresh built-in catalog rows from catalog-data.ts. Never touches `active` after first insert. */
   async onModuleInit() {
@@ -100,7 +101,7 @@ export class PaymentGatewaysService implements OnModuleInit {
       where: { active: true, OR: [{ restaurantId: null }, { restaurantId }] },
       select: { countries: true },
     });
-    const set = new Set(rows.flatMap((r) => r.countries));
+    const set = new Set(rows.flatMap((r) => asStringArray(r.countries)));
     return [...set].sort().map((code) => ({
       code,
       name: COUNTRY_NAMES[code] ?? code,
@@ -112,14 +113,14 @@ export class PaymentGatewaysService implements OnModuleInit {
     const code = country.toUpperCase();
     if (!/^[A-Z]{2}$/.test(code))
       throw new BadRequestException('Invalid country');
-    const rows = await this.prisma.paymentGatewayCatalogEntry.findMany({
+    const allRows = await this.prisma.paymentGatewayCatalogEntry.findMany({
       where: {
         active: true,
-        countries: { has: code },
         OR: [{ restaurantId: null }, { restaurantId }],
       },
       orderBy: [{ restaurantId: 'asc' }, { name: 'asc' }],
     });
+    const rows = allRows.filter((r) => asStringArray(r.countries).includes(code));
     // Integrated gateways first so a merchant's first choices can actually take payments.
     rows.sort((a, b) => Number(!!b.adapter) - Number(!!a.adapter));
     const conns = await this.prisma.paymentGatewayConnection.findMany({
@@ -139,7 +140,7 @@ export class PaymentGatewaysService implements OnModuleInit {
           integration: r.integration,
           docsUrl: r.docsUrl,
           notes: r.notes,
-          sources: r.sources,
+          sources: asStringArray(r.sources),
           custom: r.restaurantId !== null,
           integrated: !!adapter,
           ...(this.describeAdapter(adapter) ?? {
@@ -186,12 +187,12 @@ export class PaymentGatewaysService implements OnModuleInit {
     });
     return existing
       ? this.prisma.paymentGatewayCatalogEntry.update({
-          where: { id: existing.id },
-          data,
-        })
+        where: { id: existing.id },
+        data,
+      })
       : this.prisma.paymentGatewayCatalogEntry.create({
-          data: { ...data, key, restaurantId },
-        });
+        data: { ...data, key, restaurantId },
+      });
   }
 
   async deleteCustomEntry(restaurantId: string, key: string) {
@@ -245,10 +246,10 @@ export class PaymentGatewaysService implements OnModuleInit {
       enabled: c.enabled,
       mode: c.mode,
       liveConfirmedAt: c.liveConfirmedAt,
-      testKeys: c.testKeys,
-      liveKeys: c.liveKeys,
-      testComplete: a ? this.complete(a, c.testKeys) : c.testKeys.length > 0,
-      liveComplete: a ? this.complete(a, c.liveKeys) : c.liveKeys.length > 0,
+      testKeys: asStringArray(c.testKeys),
+      liveKeys: asStringArray(c.liveKeys),
+      testComplete: a ? this.complete(a, asStringArray(c.testKeys)) : asStringArray(c.testKeys).length > 0,
+      liveComplete: a ? this.complete(a, asStringArray(c.liveKeys)) : asStringArray(c.liveKeys).length > 0,
       lastTestedAt: c.lastTestedAt,
       lastTestOk: c.lastTestOk,
       lastError: c.lastError,
@@ -398,7 +399,7 @@ export class PaymentGatewaysService implements OnModuleInit {
     const adapter = this.adapterFor(entry);
     const c = await this.require(restaurantId, providerKey);
     const m = mode ?? c.mode;
-    if (!this.complete(adapter, m === 'TEST' ? c.testKeys : c.liveKeys)) {
+    if (!this.complete(adapter, asStringArray(m === 'TEST' ? c.testKeys : c.liveKeys))) {
       throw new BadRequestException(
         `Enter all required ${m === 'TEST' ? 'Test' : 'Live'} credentials first`,
       );
@@ -427,7 +428,7 @@ export class PaymentGatewaysService implements OnModuleInit {
     const adapter = this.adapterFor(entry);
     const c = await this.require(restaurantId, providerKey);
     if (mode === 'LIVE') {
-      if (!this.complete(adapter, c.liveKeys)) {
+      if (!this.complete(adapter, asStringArray(c.liveKeys))) {
         throw new BadRequestException(
           'Enter all Live credentials before switching to Live mode',
         );
@@ -466,7 +467,7 @@ export class PaymentGatewaysService implements OnModuleInit {
     const adapter = this.adapterFor(entry);
     const c = await this.require(restaurantId, providerKey);
     if (enabled) {
-      const keys = c.mode === 'TEST' ? c.testKeys : c.liveKeys;
+      const keys = asStringArray(c.mode === 'TEST' ? c.testKeys : c.liveKeys);
       if (!this.complete(adapter, keys)) {
         throw new BadRequestException(
           `Enter all required ${c.mode === 'TEST' ? 'Test' : 'Live'} credentials first`,

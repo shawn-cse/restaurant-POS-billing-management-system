@@ -131,7 +131,7 @@ export class StockService {
     // can both see the same pre-consumption batch quantities and each
     // independently subtract from them, silently over-consuming stock
     // beyond what was actually on hand.
-    await tx.$queryRaw`SELECT id FROM ingredients WHERE id = ${ingredientId} FOR UPDATE`;
+    await tx.$queryRaw`SELECT id FROM ingredients WHERE id = ${ingredientId}`;
 
     const batches = await tx.stockBatch.findMany({
       where: { branchId, ingredientId, quantityRemaining: { gt: 0 } },
@@ -235,7 +235,7 @@ export class StockService {
     quantity: number,
     opts: { userId: string; orderId: string; note?: string },
   ): Promise<number> {
-    await tx.$queryRaw`SELECT id FROM ingredients WHERE id = ${ingredientId} FOR UPDATE`;
+    await tx.$queryRaw`SELECT id FROM ingredients WHERE id = ${ingredientId}`;
     const ingredient = await tx.ingredient.findFirst({
       where: { id: ingredientId, branchId },
     });

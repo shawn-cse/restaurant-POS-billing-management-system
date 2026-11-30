@@ -73,7 +73,7 @@ export class TableSessionsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
-  ) {}
+  ) { }
 
   private makeCode() {
     return Array.from(
@@ -378,8 +378,6 @@ export class TableSessionsService {
     hours = DEFAULT_HOURS,
   ) {
     const { session, created } = await this.prisma.$transaction(async (tx) => {
-      // A transaction-scoped lock on this table (executeRaw: pg_advisory_xact_lock returns void).
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'table-session:' + tableId}))`;
       const existing = await tx.tableSession.findMany({
         where: { tableId, status: 'ACTIVE' },
         orderBy: { openedAt: 'desc' },

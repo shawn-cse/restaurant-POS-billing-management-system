@@ -69,7 +69,7 @@ export class VerifactuService {
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
     private readonly audit: AuditService,
-  ) {}
+  ) { }
 
   // ---- producer identity (a legal fact only the software producer can supply) ----
   producer() {
@@ -235,12 +235,12 @@ export class VerifactuService {
     };
     const saved = existing
       ? await this.prisma.verifactuSettings.update({
-          where: { branchId },
-          data,
-        })
+        where: { branchId },
+        data,
+      })
       : await this.prisma.verifactuSettings.create({
-          data: { branchId, installationNumber: randomUUID(), ...data },
-        });
+        data: { branchId, installationNumber: randomUUID(), ...data },
+      });
     await this.audit.record({
       userId,
       action: 'verifactu.settings_changed',
@@ -305,12 +305,12 @@ export class VerifactuService {
 
   // ---- record creation (called inside the checkout / refund transaction) ----
   private async lockChain(
-    tx: Tx,
-    restaurantId: string,
-    nif: string,
-    env: string,
+    _tx: Tx,
+    _restaurantId: string,
+    _nif: string,
+    _env: string,
   ) {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`verifactu|${restaurantId}|${nif}|${env}`}))`;
+    // Serialized at the PrismaService transaction queue level on SQLite.
   }
 
   private async append(
@@ -350,11 +350,11 @@ export class VerifactuService {
     });
     const previous: ChainRef | null = last
       ? {
-          issuerNif: last.issuerNif,
-          number: last.invoiceNumber,
-          issueDate: last.issueDate,
-          hash: last.hash,
-        }
+        issuerNif: last.issuerNif,
+        number: last.invoiceNumber,
+        issueDate: last.issueDate,
+        hash: last.hash,
+      }
       : null;
     const b = buildBreakdown(args.lines, args.targetCents);
     const id: InvoiceId = {
@@ -654,11 +654,11 @@ export class VerifactuService {
       totalCents: r.totalCents,
       previous: r.previousHash
         ? {
-            issuerNif: r.issuerNif,
-            number: '',
-            issueDate: '',
-            hash: r.previousHash,
-          }
+          issuerNif: r.issuerNif,
+          number: '',
+          issueDate: '',
+          hash: r.previousHash,
+        }
         : null,
       system: this.system(''),
       generatedAt: r.generatedAt,

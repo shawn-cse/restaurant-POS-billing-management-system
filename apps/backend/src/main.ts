@@ -5,9 +5,14 @@ import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { AppModule } from './app.module';
 import { uploadsDir } from './common/upload/image-upload.config';
+
+const envPath = resolve(process.cwd(), '.env');
+if (existsSync(envPath) && typeof process.loadEnvFile === 'function') {
+  process.loadEnvFile(envPath);
+}
 
 // Known example/placeholder secrets that appear verbatim in this repo's own
 // .env.example, docker-compose.yml, and the CasaOS/ZimaOS app-store
@@ -35,7 +40,8 @@ const MIN_JWT_SECRET_LENGTH = 32;
 // see below; a secret has no business living anywhere web-servable even
 // if today's static middleware happens to ignore dotfiles).
 const JWT_SECRET_STATE_FILE =
-  process.env.JWT_SECRET_STATE_FILE ?? '/data/state/jwt-secret';
+  process.env.JWT_SECRET_STATE_FILE ??
+  resolve(process.cwd(), 'data', 'state', 'jwt-secret');
 
 function isUsableSecret(secret: string): boolean {
   return (
@@ -79,15 +85,15 @@ function resolveJwtSecret(): string {
     writeFileSync(JWT_SECRET_STATE_FILE, generated, { mode: 0o600 });
     console.warn(
       `JWT_SECRET was not set (or was a known placeholder) — generated a random one and saved it to ${JWT_SECRET_STATE_FILE}. ` +
-        'It will be reused on every restart, so existing sessions stay valid. Set JWT_SECRET explicitly instead if you manage this deployment by hand.',
+      'It will be reused on every restart, so existing sessions stay valid. Set JWT_SECRET explicitly instead if you manage this deployment by hand.',
     );
     return generated;
   } catch (err) {
     console.error(
       `Refusing to start: JWT_SECRET is missing, a known placeholder value, or shorter than ${MIN_JWT_SECRET_LENGTH} characters, ` +
-        `and a random one could not be generated/persisted at ${JWT_SECRET_STATE_FILE}: ${err instanceof Error ? err.message : String(err)}. ` +
-        'Set a real, unique, random JWT_SECRET (e.g. `openssl rand -hex 32`) before starting the backend — ' +
-        'this protects every session this server will ever issue.',
+      `and a random one could not be generated/persisted at ${JWT_SECRET_STATE_FILE}: ${err instanceof Error ? err.message : String(err)}. ` +
+      'Set a real, unique, random JWT_SECRET (e.g. `openssl rand -hex 32`) before starting the backend — ' +
+      'this protects every session this server will ever issue.',
     );
     process.exit(1);
   }

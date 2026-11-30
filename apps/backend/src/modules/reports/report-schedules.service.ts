@@ -7,6 +7,7 @@ import {
 import { Cron, CronExpression } from '@nestjs/schedule';
 import type { ReportFrequency, ReportSchedule } from '@prisma/client';
 import { BranchTimeService } from '../../common/services/branch-time.service';
+import { asStringArray } from '../../common/utils/json-array';
 import { PrismaService } from '../../prisma/prisma.service';
 import { EmailService } from '../email/email.service';
 import { EXPORT_TYPES, isExportFormat, renderReport } from './export';
@@ -60,7 +61,7 @@ export class ReportSchedulesService {
     private readonly reports: ReportsService,
     private readonly email: EmailService,
     private readonly time: BranchTimeService,
-  ) {}
+  ) { }
 
   list(branchId: string) {
     return this.prisma.reportSchedule.findMany({
@@ -127,7 +128,7 @@ export class ReportSchedulesService {
     const t = EXPORT_TYPES[format];
     const subject = `${result.title} · ${from === to ? from : `${from} to ${to}`}`;
     const out = await this.email.sendEach(
-      s.recipients.map((to_) => ({
+      asStringArray(s.recipients).map((to_) => ({
         to: to_,
         subject,
         text: `Your scheduled ${result.title} report for ${from} to ${to} is attached.\n\nSent by UrbanBite.`,
@@ -185,8 +186,8 @@ export class ReportSchedulesService {
         const now = this.localToday(tz);
         const lastLocal = s.lastSentAt
           ? new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(
-              s.lastSentAt,
-            )
+            s.lastSentAt,
+          )
           : null;
         if (!isDue(s, now.date, now.hour, lastLocal)) continue;
         try {

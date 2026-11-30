@@ -11,6 +11,7 @@ import { Reflector } from '@nestjs/core';
 import { createHash } from 'node:crypto';
 import type { Request, Response } from 'express';
 import { PrismaService } from '../../prisma/prisma.service';
+import { asStringArray } from '../utils/json-array';
 import { INTEGRATION_SCOPES_KEY } from '../decorators/require-scope.decorator';
 import { envLimit, KeyRateLimiter } from './key-rate-limiter';
 
@@ -30,7 +31,7 @@ export class IntegrationApiKeyGuard implements CanActivate {
   constructor(
     private readonly prisma: PrismaService,
     private readonly reflector: Reflector,
-  ) {}
+  ) { }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request: Request = context.switchToHttp().getRequest();
@@ -61,8 +62,9 @@ export class IntegrationApiKeyGuard implements CanActivate {
       INTEGRATION_SCOPES_KEY,
       [context.getHandler(), context.getClass()],
     );
+    const scopes = asStringArray(key.scopes);
     if (required?.length) {
-      const missing = required.filter((scope) => !key.scopes.includes(scope));
+      const missing = required.filter((scope) => !scopes.includes(scope));
       if (missing.length > 0) {
         throw new ForbiddenException(
           `This API key is missing required scope(s): ${missing.join(', ')}`,
@@ -90,7 +92,7 @@ export class IntegrationApiKeyGuard implements CanActivate {
       id: key.id,
       restaurantId: key.restaurantId,
       branchId: key.branchId,
-      scopes: key.scopes,
+      scopes,
     };
 
     // Best-effort — must never block an already-authenticated request.

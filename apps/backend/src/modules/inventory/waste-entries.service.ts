@@ -171,7 +171,7 @@ export class WasteEntriesService {
     if (!dto.includedInProduction) {
       // Stock leaves now: the food is already in the bin. A manager can still reject it later,
       // which puts the quantity back through a reversal.
-      await tx.$queryRaw`SELECT id FROM ingredients WHERE id = ${ing.id} FOR UPDATE`;
+      await tx.$queryRaw`SELECT id FROM ingredients WHERE id = ${ing.id}`;
       const portions = await this.stock.consumeStock(
         tx,
         branchId,
@@ -313,7 +313,7 @@ export class WasteEntriesService {
       });
       for (const m of moves) {
         const back = Dec(m.quantity).negated();
-        await tx.$queryRaw`SELECT id FROM ingredients WHERE id = ${m.ingredientId} FOR UPDATE`;
+        await tx.$queryRaw`SELECT id FROM ingredients WHERE id = ${m.ingredientId}`;
         const ing = await tx.ingredient.findUniqueOrThrow({
           where: { id: m.ingredientId },
         });

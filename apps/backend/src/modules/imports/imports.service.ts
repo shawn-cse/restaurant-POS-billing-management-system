@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { AuditService } from '../../audit/audit.service';
+import { asStringArray } from '../../common/utils/json-array';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CsvError, parseCsv, type ParsedCsv } from './csv';
 import {
@@ -68,7 +69,7 @@ const lower = (s: string) => s.toLowerCase();
 const sameList = (a: string[], b: string[]) =>
   a.length === b.length &&
   [...a].sort().join('|').toLowerCase() ===
-    [...b].sort().join('|').toLowerCase();
+  [...b].sort().join('|').toLowerCase();
 
 /** UTF-8 first; Excel's "CSV (Comma delimited)" is often Windows-1252, so fall back to that. */
 export function decodeCsv(buf: Buffer): { text: string; note: string | null } {
@@ -90,7 +91,7 @@ export class ImportsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
-  ) {}
+  ) { }
 
   async run(
     kind: ImportKind,
@@ -175,13 +176,13 @@ export class ImportsService {
       kind === 'menu'
         ? await this.planMenu(db, branchId, v.rows as MenuRow[], opts, apply)
         : await this.planIngredients(
-            db,
-            branchId,
-            userId,
-            v.rows as IngredientRow[],
-            opts,
-            apply,
-          );
+          db,
+          branchId,
+          userId,
+          v.rows as IngredientRow[],
+          opts,
+          apply,
+        );
     const errors = [...v.errors, ...out.errors].sort((a, b) => a.line - b.line);
     const count = (a: RowAction) =>
       out.rows.filter((r) => r.action === a).length;
@@ -354,7 +355,7 @@ export class ImportsService {
         match.costPrice === null ? null : Number(match.costPrice),
       );
       set('calories', 'calories', r.calories, match.calories);
-      if (r.allergens && !sameList(r.allergens, match.allergens)) {
+      if (r.allergens && !sameList(r.allergens, asStringArray(match.allergens))) {
         data.allergens = r.allergens;
         changes.push('allergens');
       }

@@ -73,7 +73,7 @@ export class OrdersService {
     private readonly webhooks: WebhooksService,
     private readonly verifactu: VerifactuService,
     private readonly referrals: ReferralsService,
-  ) {}
+  ) { }
 
   async listOpen(branchId: string, tableId?: string) {
     return this.prisma.order.findMany({
@@ -220,17 +220,17 @@ export class OrdersService {
         m.id,
         adjust
           ? {
-              ...m,
-              price: new Prisma.Decimal(
-                adjustOnlinePrice(Number(m.price), adjust),
-              ),
-              halfPrice:
-                m.halfPrice == null
-                  ? null
-                  : new Prisma.Decimal(
-                      adjustOnlinePrice(Number(m.halfPrice), adjust),
-                    ),
-            }
+            ...m,
+            price: new Prisma.Decimal(
+              adjustOnlinePrice(Number(m.price), adjust),
+            ),
+            halfPrice:
+              m.halfPrice == null
+                ? null
+                : new Prisma.Decimal(
+                  adjustOnlinePrice(Number(m.halfPrice), adjust),
+                ),
+          }
           : m,
       ]),
     );
@@ -330,13 +330,13 @@ export class OrdersService {
         deliveryPhone: dto.delivery?.phone,
       };
       if (hasZones && dto.delivery) {
-        const zone = await this.prisma.deliveryZone.findFirst({
-          where: {
-            branchId,
-            isActive: true,
-            pincodes: { has: dto.delivery.pincode },
-          },
+        const zones = await this.prisma.deliveryZone.findMany({
+          where: { branchId, isActive: true },
         });
+        const pincode = dto.delivery.pincode;
+        const zone = zones.find(
+          (z) => Array.isArray(z.pincodes) && z.pincodes.includes(pincode),
+        );
         if (!zone) {
           throw new BadRequestException(
             'Sorry, we do not deliver to that pincode',
@@ -399,17 +399,17 @@ export class OrdersService {
           scheduledFor,
           ...(delivery
             ? {
-                deliveryZoneId: delivery.deliveryZoneId,
-                deliveryFee: delivery.deliveryFee,
-                deliveryAddress: delivery.deliveryAddress,
-                deliveryPincode: delivery.deliveryPincode,
-                deliveryPhone: delivery.deliveryPhone,
-                deliveryLat: delivery.deliveryLat,
-                deliveryLng: delivery.deliveryLng,
-                deliveryPlace: delivery.deliveryPlace,
-                deliveryStatus: delivery.deliveryStatus,
-                deliveryEtaAt: delivery.deliveryEtaAt,
-              }
+              deliveryZoneId: delivery.deliveryZoneId,
+              deliveryFee: delivery.deliveryFee,
+              deliveryAddress: delivery.deliveryAddress,
+              deliveryPincode: delivery.deliveryPincode,
+              deliveryPhone: delivery.deliveryPhone,
+              deliveryLat: delivery.deliveryLat,
+              deliveryLng: delivery.deliveryLng,
+              deliveryPlace: delivery.deliveryPlace,
+              deliveryStatus: delivery.deliveryStatus,
+              deliveryEtaAt: delivery.deliveryEtaAt,
+            }
             : {}),
           items: {
             create: lineInputs.map((line) => ({
@@ -648,16 +648,16 @@ export class OrdersService {
         ? { status: 'OPEN', acceptance: 'PENDING' }
         : tab === 'active'
           ? {
-              status: { in: ['OPEN', 'BILLED'] },
-              acceptance: { not: 'PENDING' },
-            }
+            status: { in: ['OPEN', 'BILLED'] },
+            acceptance: { not: 'PENDING' },
+          }
           : {
-              OR: [
-                { status: { in: ['PAID', 'CANCELLED'] } },
-                { acceptance: 'REJECTED' },
-              ],
-              createdAt: { gte: new Date(Date.now() - 7 * 86_400_000) },
-            };
+            OR: [
+              { status: { in: ['PAID', 'CANCELLED'] } },
+              { acceptance: 'REJECTED' },
+            ],
+            createdAt: { gte: new Date(Date.now() - 7 * 86_400_000) },
+          };
     return this.prisma.order.findMany({
       where: {
         branchId,
@@ -1512,9 +1512,9 @@ export class OrdersService {
     const entry = locked
       ? order.discountType
         ? {
-            type: order.discountType,
-            value: Number(order.discountValue ?? 0),
-          }
+          type: order.discountType,
+          value: Number(order.discountValue ?? 0),
+        }
         : null
       : manualDiscountEntry(adj.discountPercent ?? 0, adj.discountFlat ?? 0);
     return {
@@ -1760,23 +1760,23 @@ export class OrdersService {
         const lockedFigures = locked
           ? {}
           : {
-              ...(effectiveCustomerId && !order.customerId
-                ? { customerId: effectiveCustomerId }
-                : {}),
-              discountAmount: bill.discountAmount,
-              discountType: entry?.type ?? null,
-              discountValue: entry?.value ?? null,
-              discountReason: entry
-                ? (dto.discountReason?.trim() ?? null)
-                : null,
-              taxAmount: bill.taxAmount,
-              couponCode: auto.couponCode ?? null,
-              promotionName: auto.promotionName ?? null,
-              loyaltyPointsRedeemed: actualPointsRedeemed,
-              loyaltyDiscountAmount,
-              tipAmount: bill.tipAmount,
-              totalAmount: bill.totalDue,
-            };
+            ...(effectiveCustomerId && !order.customerId
+              ? { customerId: effectiveCustomerId }
+              : {}),
+            discountAmount: bill.discountAmount,
+            discountType: entry?.type ?? null,
+            discountValue: entry?.value ?? null,
+            discountReason: entry
+              ? (dto.discountReason?.trim() ?? null)
+              : null,
+            taxAmount: bill.taxAmount,
+            couponCode: auto.couponCode ?? null,
+            promotionName: auto.promotionName ?? null,
+            loyaltyPointsRedeemed: actualPointsRedeemed,
+            loyaltyDiscountAmount,
+            tipAmount: bill.tipAmount,
+            totalAmount: bill.totalDue,
+          };
 
         if (!settlement.fullyPaid) {
           await tx.order.update({
@@ -2284,8 +2284,6 @@ export class OrdersService {
     tx: Prisma.TransactionClient,
   ): Promise<string> {
     const datePart = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-    // Held until the transaction ends, so the next order sees this one's number. (executeRaw: the function returns void.)
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'order-number:' + branchId + ':' + datePart}))`;
     const latest = await tx.order.findFirst({
       where: { branchId, orderNumber: { startsWith: `${datePart}-` } },
       orderBy: { orderNumber: 'desc' },

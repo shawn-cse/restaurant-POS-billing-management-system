@@ -10,6 +10,7 @@ import type {
   CouponDto,
   PromotionDto,
 } from '@urbanbite/types';
+import { asNumberArray } from '../../common/utils/json-array';
 import { BranchTimeService } from '../../common/services/branch-time.service';
 import { localMinuteAndDay } from '../../common/time';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -40,7 +41,7 @@ export class MarketingService {
     private readonly time: BranchTimeService,
     private readonly email: EmailService,
     private readonly webhooks: WebhooksService,
-  ) {}
+  ) { }
 
   // --- Coupons -------------------------------------------------------------
 
@@ -157,7 +158,7 @@ export class MarketingService {
       where: { branchId, isActive: true },
     });
     for (const p of promos) {
-      if (!promotionActive({ ...p, value: Number(p.value) }, day, minute))
+      if (!promotionActive({ ...p, daysOfWeek: asNumberArray(p.daysOfWeek), value: Number(p.value) }, day, minute))
         continue;
       const amount = discountAmount(p.kind, Number(p.value), subtotal);
       if (amount > best.amount) best = { amount, promotionName: p.name };

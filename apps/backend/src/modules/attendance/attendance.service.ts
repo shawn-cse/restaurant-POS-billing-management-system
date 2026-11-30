@@ -19,7 +19,7 @@ export class AttendanceService {
     private readonly prisma: PrismaService,
     private readonly time: BranchTimeService,
     private readonly audit: AuditService,
-  ) {}
+  ) { }
 
   /** The user's currently open shift, if any (any branch). */
   current(userId: string) {
@@ -80,7 +80,6 @@ export class AttendanceService {
       );
 
     return this.prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'clockin:' + userId}))`;
       if (dto.type === 'IN') {
         const open = await tx.attendance.findFirst({
           where: { userId, clockOutAt: null },
@@ -144,7 +143,6 @@ export class AttendanceService {
     // Two taps (or two devices) at once must not open two shifts: the check
     // and the insert happen under a per-user lock.
     return this.prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'clockin:' + userId}))`;
       const open = await tx.attendance.findFirst({
         where: { userId, clockOutAt: null },
       });

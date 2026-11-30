@@ -103,7 +103,7 @@ export function parseStatement(csv: string) {
 
 @Injectable()
 export class LedgerService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   // --- Budgets ---------------------------------------------------------------
 
@@ -191,20 +191,36 @@ export class LedgerService {
     const { rows, skipped } = parseStatement(csv);
     if (rows.length > 5000)
       throw new BadRequestException('Import at most 5000 rows at a time');
-    const res = await this.prisma.bankTransaction.createMany({
-      data: rows.map((r) => ({
-        branchId,
-        postedOn: new Date(`${r.postedOn}T00:00:00.000Z`),
-        description: r.description,
-        reference: r.reference,
-        amount: r.amount,
-      })),
-      skipDuplicates: true,
+    let imported = 0;
+    await this.prisma.$transaction(async (tx) => {
+      for (const r of rows) {
+        const postedOn = new Date(`${r.postedOn}T00:00:00.000Z`);
+        const exists = await tx.bankTransaction.findFirst({
+          where: {
+            branchId,
+            postedOn,
+            amount: r.amount,
+            description: r.description,
+          },
+          select: { id: true },
+        });
+        if (exists) continue;
+        await tx.bankTransaction.create({
+          data: {
+            branchId,
+            postedOn,
+            description: r.description,
+            reference: r.reference,
+            amount: r.amount,
+          },
+        });
+        imported += 1;
+      }
     });
     const matched = await this.autoMatch(branchId);
     return {
-      imported: res.count,
-      duplicatesIgnored: rows.length - res.count,
+      imported,
+      duplicatesIgnored: rows.length - imported,
       skippedLines: skipped,
       autoMatched: matched,
     };
@@ -240,7 +256,7 @@ export class LedgerService {
             !taken.has(e.id) &&
             Math.abs(Number(e.amount) - amt) < 0.005 &&
             Math.abs(e.spentOn.getTime() - t.postedOn.getTime()) <=
-              5 * 86400000,
+            5 * 86400000,
         )
         .sort(
           (a, b) =>
@@ -263,11 +279,11 @@ export class LedgerService {
       branchId,
       ...(from || to
         ? {
-            postedOn: {
-              ...(from ? { gte: new Date(`${from}T00:00:00.000Z`) } : {}),
-              ...(to ? { lte: new Date(`${to}T00:00:00.000Z`) } : {}),
-            },
-          }
+          postedOn: {
+            ...(from ? { gte: new Date(`${from}T00:00:00.000Z`) } : {}),
+            ...(to ? { lte: new Date(`${to}T00:00:00.000Z`) } : {}),
+          },
+        }
         : {}),
     };
     const txs = await this.prisma.bankTransaction.findMany({
@@ -278,9 +294,9 @@ export class LedgerService {
     const expenseIds = txs.map((t) => t.expenseId).filter(Boolean) as string[];
     const expenses = expenseIds.length
       ? await this.prisma.expense.findMany({
-          where: { id: { in: expenseIds } },
-          select: { id: true, category: true, note: true, spentOn: true },
-        })
+        where: { id: { in: expenseIds } },
+        select: { id: true, category: true, note: true, spentOn: true },
+      })
       : [];
     const byId = new Map(expenses.map((e) => [e.id, e]));
     const count = (s: string) => txs.filter((t) => t.status === s).length;
@@ -442,10 +458,10 @@ export class LedgerService {
     );
     const cash = round2(
       Number(payments._sum.amount ?? 0) -
-        Number(refunds._sum.amount ?? 0) -
-        Number(expenses._sum.amount ?? 0) -
-        Number(supplierPaid._sum.amount ?? 0) -
-        payrollPaid,
+      Number(refunds._sum.amount ?? 0) -
+      Number(expenses._sum.amount ?? 0) -
+      Number(supplierPaid._sum.amount ?? 0) -
+      payrollPaid,
     );
     const inventory = round2(
       ingredients.reduce(

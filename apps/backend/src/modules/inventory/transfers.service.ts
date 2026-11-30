@@ -100,7 +100,7 @@ export class TransfersService {
           `${to.name} stocks ${source.name} in ${dest.unit}, not ${source.unit}`,
         );
 
-      await tx.$queryRaw`SELECT id FROM ingredients WHERE id = ${dest.id} FOR UPDATE`;
+      await tx.$queryRaw`SELECT id FROM ingredients WHERE id = ${dest.id}`;
       const fresh = await tx.ingredient.findUniqueOrThrow({
         where: { id: dest.id },
       });

@@ -9,9 +9,12 @@ build/
 .env.*.local
 !.env.example
 data/
+apps/backend/data/
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
 *.log
 .DS_Store
 coverage/
 .pnpm-store/
-docker-compose.override.yml
-

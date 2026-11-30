@@ -8,7 +8,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "sqlite"
   url      = env("DATABASE_URL")
 }
 
@@ -63,7 +63,7 @@ model Restaurant {
   // OrdersService, now per-restaurant and settings-editable. Point value
   // is the currency amount 1 redeemed point is worth; earn rate is how
   // many currency units of net spend earn 1 point (floor division).
-  loyaltyPointValue      Decimal @default(1) @db.Decimal(6, 2)
+  loyaltyPointValue      Decimal @default(1)
   loyaltyEarnPerCurrency Int     @default(100)
 
   // Referral rewards. Off until the owner turns it on. Both rewards are paid
@@ -79,18 +79,18 @@ model Restaurant {
   referralSharerPoints   Int     @default(15)
   referralReferredPoints Int     @default(10)
   // Food value (bill subtotal) the referred customer's first purchase must reach for the rewards to pay.
-  referralMinPurchase    Decimal @default(200) @db.Decimal(10, 2)
+  referralMinPurchase    Decimal @default(200)
   // Smallest order a website / API customer may place. 0 = no minimum.
-  onlineMinOrderAmount   Decimal @default(0) @db.Decimal(10, 2)
+  onlineMinOrderAmount   Decimal @default(0)
   // Website / API ordering price change: PERCENT or AMOUNT (per item). Negative = cheaper, positive = costlier. 0 = off.
   onlinePriceAdjustKind  String  @default("PERCENT")
-  onlinePriceAdjustValue Decimal @default(0) @db.Decimal(10, 2)
+  onlinePriceAdjustValue Decimal @default(0)
 
   // Discount guardrails. A manual discount above maxManualDiscountPercent
   // (as a share of the bill subtotal) needs the discounts.unlimited
   // permission or an owner/administrator role. 100 = no cap, which keeps
   // behaviour unchanged until a restaurant opts in.
-  maxManualDiscountPercent Decimal @default(100) @db.Decimal(5, 2)
+  maxManualDiscountPercent Decimal @default(100)
   requireDiscountReason    Boolean @default(false)
 
   createdAt DateTime @default(now())
@@ -336,7 +336,7 @@ model User {
   dashboardPrefs          Json?
   twoFactorSecret         String? // AES-GCM sealed TOTP secret (see auth/totp.ts)
   twoFactorEnabled        Boolean   @default(false)
-  twoFactorRecoveryHashes String[]  @default([]) // bcrypt hashes of unused one-time recovery codes
+  twoFactorRecoveryHashes Json @default("[]") // bcrypt hashes of unused one-time recovery codes
   // Sessions issued at or before this moment are dead (set when an admin changes the password).
   sessionsValidFrom       DateTime?
   twoFactorLastStep       Int? // last accepted TOTP step: a code works once
@@ -429,7 +429,7 @@ model IntegrationApiKey {
   name      String
   tokenHash String   @unique
   lastFour  String
-  scopes    String[]
+  scopes Json @default("[]")
 
   createdById String
   createdBy   User   @relation("IntegrationApiKeyCreatedBy", fields: [createdById], references: [id])
@@ -728,23 +728,23 @@ model Ingredient {
   name         String
   sku          String?
   unit         IngredientUnit
-  reorderLevel Decimal        @default(0) @db.Decimal(12, 3)
+  reorderLevel Decimal        @default(0)
 
   // Cached from the StockMovement ledger — see note above on why these are
   // safe (transactional read-then-set, never `increment`).
-  currentStock Decimal @default(0) @db.Decimal(12, 3)
-  costPerUnit  Decimal @default(0) @db.Decimal(12, 4) // weighted-average cost
+  currentStock Decimal @default(0)
+  costPerUnit  Decimal @default(0) // weighted-average cost
 
   // Recipe costing (additive; defaults keep every existing ingredient behaving as before).
   // kind PREPARED = a sauce/dough/spice mix made in-house by `preparation`; it is stocked and
   // consumed like any ingredient, so production consumes raw stock and sales consume this stock.
   kind             IngredientKind       @default(PURCHASED)
   costMethod       IngredientCostMethod @default(AVERAGE)
-  purchaseQuantity Decimal?             @db.Decimal(12, 3)
+  purchaseQuantity Decimal?
   purchaseUnit     IngredientUnit?
-  purchasePrice    Decimal?             @db.Decimal(12, 2)
+  purchasePrice    Decimal?
   // Usable yield: % of the purchased quantity left after trimming. The ONE place wastage lives.
-  yieldPercent     Decimal              @default(100) @db.Decimal(5, 2)
+  yieldPercent     Decimal              @default(100)
   // Ingredient-specific unit bridges, e.g. [{"unit":"G","per":920}] = 1 stock unit is 920 g.
   conversions      Json                 @default("[]")
   version          Int                  @default(1)
@@ -753,9 +753,9 @@ model Ingredient {
   // wasteApprovalQty (in this item's stock unit) waits for a manager, null = never needs approval.
   category         String?
   storageLocation  String?
-  wasteApprovalQty Decimal? @db.Decimal(12, 3)
+  wasteApprovalQty Decimal?
   // Stock to bring the item back up to when ordering (shopping list). null = twice the minimum.
-  parLevel         Decimal? @db.Decimal(12, 3)
+  parLevel         Decimal?
 
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
@@ -793,7 +793,7 @@ model RecipeIngredient {
   ingredientId String
   ingredient   Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Restrict)
 
-  quantity  Decimal         @db.Decimal(12, 3) // USABLE quantity per recipe batch, in `unit`
+  quantity  Decimal // USABLE quantity per recipe batch, in `unit`
   // null = the ingredient's own stock unit (every pre-costing row)
   unit      IngredientUnit?
   createdAt DateTime        @default(now())
@@ -827,14 +827,14 @@ model MenuItemCosting {
   menuItemId String   @unique
   menuItem   MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
 
-  batchOutputQty      Decimal   @default(1) @db.Decimal(12, 3)
+  batchOutputQty      Decimal   @default(1)
   overheads           Json      @default("[]") // [{kind,label,amount,basis}]
-  halfPortionRatio    Decimal   @default(0.5) @db.Decimal(5, 3)
-  targetMarginPercent Decimal?  @db.Decimal(5, 2)
-  targetMarkupPercent Decimal?  @db.Decimal(7, 2)
-  alertDropPoints     Decimal   @default(5) @db.Decimal(5, 2)
+  halfPortionRatio    Decimal   @default(0.5)
+  targetMarginPercent Decimal?
+  targetMarkupPercent Decimal?
+  alertDropPoints     Decimal   @default(5)
   // Cost per portion when the price was last reviewed; margin warnings compare against it.
-  baselineCost        Decimal?  @db.Decimal(12, 4)
+  baselineCost        Decimal?
   baselineAt          DateTime?
   version             Int       @default(1)
   updatedById         String?
@@ -852,7 +852,7 @@ model ModifierIngredient {
   modifier     Modifier        @relation(fields: [modifierId], references: [id], onDelete: Cascade)
   ingredientId String
   ingredient   Ingredient      @relation(fields: [ingredientId], references: [id], onDelete: Restrict)
-  quantity     Decimal         @db.Decimal(12, 3) // signed; usable quantity per portion
+  quantity     Decimal // signed; usable quantity per portion
   unit         IngredientUnit?
 
   @@unique([modifierId, ingredientId])
@@ -868,7 +868,7 @@ model Preparation {
   outputIngredientId String     @unique
   outputIngredient   Ingredient @relation(fields: [outputIngredientId], references: [id], onDelete: Cascade)
 
-  batchOutputQty Decimal  @db.Decimal(12, 3) // in the output ingredient's unit
+  batchOutputQty Decimal // in the output ingredient's unit
   overheads      Json     @default("[]")
   version        Int      @default(1)
   createdAt      DateTime @default(now())
@@ -887,7 +887,7 @@ model PreparationLine {
   preparation   Preparation     @relation(fields: [preparationId], references: [id], onDelete: Cascade)
   ingredientId  String
   ingredient    Ingredient      @relation(fields: [ingredientId], references: [id], onDelete: Restrict)
-  quantity      Decimal         @db.Decimal(12, 3) // usable quantity per batch
+  quantity      Decimal // usable quantity per batch
   unit          IngredientUnit?
 
   @@unique([preparationId, ingredientId])
@@ -905,12 +905,12 @@ model ProductionRun {
   preparation   Preparation @relation(fields: [preparationId], references: [id], onDelete: Restrict)
 
   idempotencyKey String
-  batches        Decimal  @db.Decimal(12, 3)
-  outputQty      Decimal  @db.Decimal(12, 3)
-  ingredientCost Decimal  @db.Decimal(12, 4)
-  overheadCost   Decimal  @db.Decimal(12, 4)
-  totalCost      Decimal  @db.Decimal(12, 4)
-  unitCost       Decimal  @db.Decimal(12, 4)
+  batches        Decimal
+  outputQty      Decimal
+  ingredientCost Decimal
+  overheadCost   Decimal
+  totalCost      Decimal
+  unitCost       Decimal
   note           String?
   createdById    String
   createdAt      DateTime @default(now())
@@ -967,7 +967,7 @@ model PurchaseOrder {
   status       PurchaseOrderStatus @default(DRAFT)
   expectedDate DateTime?
   notes        String?
-  totalAmount  Decimal             @default(0) @db.Decimal(12, 2)
+  totalAmount  Decimal             @default(0)
 
   createdById String
   createdBy   User     @relation("PurchaseOrderCreatedBy", fields: [createdById], references: [id])
@@ -990,9 +990,9 @@ model PurchaseOrderItem {
   ingredientId    String
   ingredient      Ingredient    @relation(fields: [ingredientId], references: [id], onDelete: Restrict)
 
-  quantityOrdered  Decimal @db.Decimal(12, 3)
-  unitCost         Decimal @db.Decimal(12, 4)
-  quantityReceived Decimal @default(0) @db.Decimal(12, 3)
+  quantityOrdered  Decimal
+  unitCost         Decimal
+  quantityReceived Decimal @default(0)
 
   goodsReceiptItems GoodsReceiptItem[]
 
@@ -1036,8 +1036,8 @@ model GoodsReceiptItem {
   purchaseOrderItemId String?
   purchaseOrderItem   PurchaseOrderItem? @relation(fields: [purchaseOrderItemId], references: [id], onDelete: SetNull)
 
-  quantity    Decimal   @db.Decimal(12, 3)
-  unitCost    Decimal   @db.Decimal(12, 4)
+  quantity    Decimal
+  unitCost    Decimal
   batchNumber String
   expiryDate  DateTime?
   createdAt   DateTime  @default(now())
@@ -1091,7 +1091,7 @@ model PurchaseRequestItem {
   ingredientId      String
   ingredient        Ingredient      @relation(fields: [ingredientId], references: [id], onDelete: Restrict)
 
-  quantityRequested Decimal @db.Decimal(12, 3)
+  quantityRequested Decimal
   notes             String?
 
   @@index([purchaseRequestId])
@@ -1137,8 +1137,8 @@ model SupplierQuotationItem {
   ingredientId        String
   ingredient          Ingredient        @relation(fields: [ingredientId], references: [id], onDelete: Restrict)
 
-  quantityQuoted Decimal @db.Decimal(12, 3)
-  unitPrice      Decimal @db.Decimal(12, 4)
+  quantityQuoted Decimal
+  unitPrice      Decimal
 
   @@index([supplierQuotationId])
   @@map("supplier_quotation_items")
@@ -1167,8 +1167,8 @@ model SupplierInvoice {
   invoiceNumber String
   invoiceDate   DateTime
   dueDate       DateTime?
-  totalAmount   Decimal               @db.Decimal(12, 2)
-  amountPaid    Decimal               @default(0) @db.Decimal(12, 2)
+  totalAmount   Decimal
+  amountPaid    Decimal               @default(0)
   status        SupplierInvoiceStatus @default(UNPAID)
   notes         String?
 
@@ -1191,7 +1191,7 @@ model SupplierPayment {
   supplierInvoiceId String
   supplierInvoice   SupplierInvoice @relation(fields: [supplierInvoiceId], references: [id], onDelete: Cascade)
 
-  amount        Decimal       @db.Decimal(12, 2)
+  amount        Decimal
   paymentMethod PaymentMethod
   reference     String?
   paidAt        DateTime      @default(now())
@@ -1215,9 +1215,9 @@ model StockBatch {
   goodsReceiptItem   GoodsReceiptItem? @relation(fields: [goodsReceiptItemId], references: [id], onDelete: SetNull)
 
   batchNumber       String
-  quantityReceived  Decimal   @db.Decimal(12, 3)
-  quantityRemaining Decimal   @db.Decimal(12, 3)
-  unitCost          Decimal   @db.Decimal(12, 4)
+  quantityReceived  Decimal
+  quantityRemaining Decimal
+  unitCost          Decimal
   expiryDate        DateTime?
   receivedAt        DateTime  @default(now())
 
@@ -1260,7 +1260,7 @@ model StockMovement {
   batch        StockBatch? @relation(fields: [batchId], references: [id], onDelete: SetNull)
 
   type              StockMovementType
-  quantity          Decimal           @db.Decimal(12, 3) // signed: +in, -out
+  quantity          Decimal // signed: +in, -out
   note              String?
   // Set for order-driven movements (checkout consumption / return reversal).
   // Plain column, no FK: the ledger must outlive a deleted order.
@@ -1310,9 +1310,9 @@ model WasteLog {
   batchId      String?
   batch        StockBatch? @relation(fields: [batchId], references: [id], onDelete: SetNull)
 
-  quantity        Decimal     @db.Decimal(12, 3)
+  quantity        Decimal
   reason          WasteReason
-  unitCostAtWaste Decimal     @db.Decimal(12, 4)
+  unitCostAtWaste Decimal
   notes           String?
   // Set for entries made through the waste journal (one entry can touch several batches).
   entryId         String?
@@ -1340,9 +1340,9 @@ model MenuItem {
   description String?
   imageUrl    String?
 
-  price          Decimal  @db.Decimal(12, 2) // tax-inclusive selling price (see urbanbite-pos GST lesson in ARCHITECTURE.md)
-  taxRatePercent Decimal  @default(0) @db.Decimal(5, 2)
-  costPrice      Decimal? @db.Decimal(12, 2)
+  price          Decimal // tax-inclusive selling price (see urbanbite-pos GST lesson in ARCHITECTURE.md)
+  taxRatePercent Decimal  @default(0)
+  costPrice      Decimal?
 
   prepTimeMinutes Int?
   calories        Int?
@@ -1352,7 +1352,7 @@ model MenuItem {
   isHalal         Boolean    @default(false)
   isGlutenFree    Boolean    @default(false)
   spiceLevel      SpiceLevel @default(NONE)
-  allergens       String[]   @default([])
+  allergens Json @default("[]")
 
   availableFrom String? // "HH:mm" — availability window
   availableTo   String?
@@ -1367,10 +1367,10 @@ model MenuItem {
   inventoryTracking    InventoryTracking @default(NONE)
   stockIngredientId    String?
   stockIngredient      Ingredient?       @relation("DirectStockItem", fields: [stockIngredientId], references: [id], onDelete: SetNull)
-  stockQuantityPerSale Decimal           @default(1) @db.Decimal(12, 3)
+  stockQuantityPerSale Decimal           @default(1)
 
   // Price of a half portion; null = item has no portion picker. `price` is the full portion.
-  halfPrice Decimal? @db.Decimal(12, 2)
+  halfPrice Decimal?
 
   sortOrder Int      @default(0)
   createdAt DateTime @default(now())
@@ -1410,8 +1410,8 @@ model Modifier {
   group   ModifierGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
 
   name            String // e.g. "Extra Cheese", "No Onion"
-  priceAdjustment Decimal  @default(0) @db.Decimal(12, 2)
-  taxRatePercent  Decimal? @db.Decimal(5, 2)
+  priceAdjustment Decimal  @default(0)
+  taxRatePercent  Decimal?
   kitchenNote     String?
   isDefault       Boolean  @default(false)
   sortOrder       Int      @default(0)
@@ -1459,7 +1459,7 @@ model Customer {
   referralCode    String? @unique
   // Opted out of marketing messages; excluded from every campaign audience.
   marketingOptOut Boolean @default(false)
-  walletBalance   Decimal @default(0) @db.Decimal(12, 2) // store credit
+  walletBalance   Decimal @default(0) // store credit
 
   createdAt        DateTime          @default(now())
   orders           Order[]
@@ -1507,8 +1507,8 @@ model GiftCard {
   branchId     String
   branch       Branch    @relation(fields: [branchId], references: [id], onDelete: Cascade)
   code         String    @unique
-  initialValue Decimal   @db.Decimal(12, 2)
-  balance      Decimal   @db.Decimal(12, 2)
+  initialValue Decimal
+  balance      Decimal
   customerId   String?
   customer     Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
   isActive     Boolean   @default(true)
@@ -1526,7 +1526,7 @@ model GiftCardRedemption {
   giftCard   GiftCard @relation(fields: [giftCardId], references: [id], onDelete: Cascade)
   orderId    String
   order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  amount     Decimal  @db.Decimal(12, 2)
+  amount     Decimal
   createdAt  DateTime @default(now())
 
   @@map("gift_card_redemptions")
@@ -1638,15 +1638,15 @@ model Order {
   createdById String
   createdBy   User   @relation("OrderCreatedBy", fields: [createdById], references: [id])
 
-  subtotal              Decimal @default(0) @db.Decimal(12, 2)
-  discountAmount        Decimal @default(0) @db.Decimal(12, 2)
-  taxAmount             Decimal @default(0) @db.Decimal(12, 2) // informational breakup only — see ARCHITECTURE.md inclusive-pricing note
-  tipAmount             Decimal @default(0) @db.Decimal(12, 2)
+  subtotal              Decimal @default(0)
+  discountAmount        Decimal @default(0)
+  taxAmount             Decimal @default(0) // informational breakup only — see ARCHITECTURE.md inclusive-pricing note
+  tipAmount             Decimal @default(0)
   // Points the guest asked to use when ordering online; applied to the bill at checkout.
   requestedRedeemPoints Int     @default(0)
   loyaltyPointsRedeemed Int     @default(0)
-  loyaltyDiscountAmount Decimal @default(0) @db.Decimal(12, 2)
-  totalAmount           Decimal @default(0) @db.Decimal(12, 2)
+  loyaltyDiscountAmount Decimal @default(0)
+  totalAmount           Decimal @default(0)
 
   notes         String?
   cancelReason  String?
@@ -1661,7 +1661,7 @@ model Order {
   // The manual discount as the cashier entered it, kept next to the computed
   // discountAmount so a bill can show both the percentage and the amount.
   discountType   ManualDiscountType?
-  discountValue  Decimal?            @db.Decimal(12, 2)
+  discountValue  Decimal?
   // Why the cashier gave the manual discount (audit + reports).
   discountReason String?
 
@@ -1683,7 +1683,7 @@ model Order {
   // rewrite history.
   deliveryZoneId       String?
   deliveryZone         DeliveryZone?        @relation(fields: [deliveryZoneId], references: [id], onDelete: SetNull)
-  deliveryFee          Decimal              @default(0) @db.Decimal(12, 2)
+  deliveryFee          Decimal              @default(0)
   deliveryAddress      String?
   deliveryPincode      String?
   deliveryPhone        String?
@@ -1743,11 +1743,11 @@ model OrderItem {
   // Snapshotted at order time so later menu edits never rewrite history
   // (same discipline as urbanbite-pos snapshotting name/taxRate/unit onto InvoiceItem).
   nameSnapshot      String
-  unitPriceSnapshot Decimal @db.Decimal(12, 2)
-  taxRateSnapshot   Decimal @db.Decimal(5, 2)
+  unitPriceSnapshot Decimal
+  taxRateSnapshot   Decimal
 
   quantity    Int           @default(1)
-  lineTotal   Decimal       @db.Decimal(12, 2)
+  lineTotal   Decimal
   kitchenNote String?
   status      KotItemStatus @default(NEW)
 
@@ -1756,7 +1756,7 @@ model OrderItem {
   // line lives in OrderItemCost, a separate table, because order rows are returned to waiters,
   // kiosks and customers and a cost must never travel with them.
   portion      String? // HALF | FULL | CUSTOM as ordered; null for plain items
-  portionRatio Decimal        @default(1) @db.Decimal(5, 3)
+  portionRatio Decimal        @default(1)
   cost         OrderItemCost?
 
   modifiers    OrderItemModifier[]
@@ -1772,7 +1772,7 @@ model OrderItem {
 model OrderItemCost {
   orderItemId String    @id
   orderItem   OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
-  unitCost    Decimal   @db.Decimal(12, 4)
+  unitCost    Decimal
   createdAt   DateTime  @default(now())
 
   @@map("order_item_costs")
@@ -1786,7 +1786,7 @@ model OrderItemModifier {
   modifier    Modifier  @relation(fields: [modifierId], references: [id])
 
   nameSnapshot     String
-  priceAdjSnapshot Decimal @db.Decimal(12, 2)
+  priceAdjSnapshot Decimal
 
   @@index([orderItemId])
   @@map("order_item_modifiers")
@@ -1909,7 +1909,7 @@ model Reservation {
   table   Table?  @relation(fields: [tableId], references: [id], onDelete: SetNull)
 
   specialRequests String?
-  deposit         Decimal?          @db.Decimal(12, 2)
+  deposit         Decimal?
   status          ReservationStatus @default(RESERVED)
   channel         OrderChannel      @default(STAFF)
   reminderSentAt  DateTime?
@@ -1955,12 +1955,12 @@ model Payment {
   order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
   method          PaymentMethod
-  amount          Decimal       @db.Decimal(12, 2) // applied to the bill (net of change)
+  amount          Decimal // applied to the bill (net of change)
   reference       String? // gateway/UPI txn ref
   // Cash actually handed over and the change given back, when the guest paid
   // more than was applied. Null on older payments and exact payments.
-  tendered        Decimal?      @db.Decimal(12, 2)
-  changeGiven     Decimal?      @db.Decimal(12, 2)
+  tendered        Decimal?
+  changeGiven     Decimal?
   createdById     String?
   // Client-generated key for one checkout attempt, so a retried or
   // double-tapped request records its payments once.
@@ -1977,7 +1977,7 @@ model Refund {
   orderId String
   order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
-  amount          Decimal       @db.Decimal(12, 2)
+  amount          Decimal
   reason          String?
   method          PaymentMethod // how the refund was issued back to the guest
   createdById     String
@@ -2060,10 +2060,10 @@ model DeliveryZone {
   branch   Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
 
   name           String
-  fee            Decimal  @default(0) @db.Decimal(12, 2)
-  minOrderAmount Decimal  @default(0) @db.Decimal(12, 2)
+  fee            Decimal  @default(0)
+  minOrderAmount Decimal  @default(0)
   etaMinutes     Int      @default(45)
-  pincodes       String[]
+  pincodes Json @default("[]")
   isActive       Boolean  @default(true)
 
   createdAt DateTime @default(now())
@@ -2135,8 +2135,8 @@ model LeaveRequest {
   user     User   @relation("LeaveRequester", fields: [userId], references: [id], onDelete: Cascade)
 
   type      LeaveType   @default(ANNUAL)
-  startDate DateTime    @db.Date
-  endDate   DateTime    @db.Date
+  startDate DateTime
+  endDate   DateTime
   reason    String?
   status    LeaveStatus @default(PENDING)
 
@@ -2161,11 +2161,11 @@ model StaffPay {
   userId             String   @id
   user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   payType            PayType  @default(MONTHLY)
-  rate               Decimal  @default(0) @db.Decimal(12, 2)
+  rate               Decimal  @default(0)
   // HOURLY staff: hours worked in one local day beyond this are overtime paid at rate x multiplier.
   // null = no overtime rule (nothing is invented).
-  overtimeAfterHours Decimal? @db.Decimal(5, 2)
-  overtimeMultiplier Decimal  @default(1.5) @db.Decimal(4, 2)
+  overtimeAfterHours Decimal?
+  overtimeMultiplier Decimal  @default(1.5)
   // MONTHLY staff with a rota: clocking in later than this grace deducts the lateness pro rata of that shift's day,
   // and a rostered day with no clock-in and no approved leave can cost a day's pay. null / false = off.
   lateGraceMinutes   Int?
@@ -2185,11 +2185,11 @@ model PayrollRun {
   branchId String
   branch   Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
 
-  periodStart   DateTime      @db.Date
-  periodEnd     DateTime      @db.Date
+  periodStart   DateTime
+  periodEnd     DateTime
   status        PayrollStatus @default(DRAFT)
-  tipPool       Decimal       @default(0) @db.Decimal(12, 2)
-  totalNet      Decimal       @default(0) @db.Decimal(12, 2)
+  tipPool       Decimal       @default(0)
+  totalNet      Decimal       @default(0)
   createdAt     DateTime      @default(now())
   finalizedAt   DateTime?
   // Set once, when salaries are actually paid out (FINALIZED -> PAID).
@@ -2211,24 +2211,24 @@ model PayrollLine {
   userId String
   user   User       @relation(fields: [userId], references: [id], onDelete: Restrict)
 
-  hoursWorked          Decimal @db.Decimal(8, 2)
-  basePay              Decimal @db.Decimal(12, 2)
-  tipShare             Decimal @default(0) @db.Decimal(12, 2)
-  unpaidLeaveDeduction Decimal @default(0) @db.Decimal(12, 2)
+  hoursWorked          Decimal
+  basePay              Decimal
+  tipShare             Decimal @default(0)
+  unpaidLeaveDeduction Decimal @default(0)
   // Manual adjustments, editable while the run is a draft.
-  allowances           Decimal @default(0) @db.Decimal(12, 2)
-  bonus                Decimal @default(0) @db.Decimal(12, 2)
-  advanceRecovery      Decimal @default(0) @db.Decimal(12, 2)
-  otherDeductions      Decimal @default(0) @db.Decimal(12, 2)
+  allowances           Decimal @default(0)
+  bonus                Decimal @default(0)
+  advanceRecovery      Decimal @default(0)
+  otherDeductions      Decimal @default(0)
   adjustmentNote       String?
-  netPay               Decimal @db.Decimal(12, 2)
+  netPay               Decimal
   // Of hoursWorked, the part paid at the overtime multiplier, and its pay (already inside basePay).
-  overtimeHours        Decimal @default(0) @db.Decimal(8, 2)
-  overtimePay          Decimal @default(0) @db.Decimal(12, 2)
+  overtimeHours        Decimal @default(0)
+  overtimePay          Decimal @default(0)
   lateMinutes          Int     @default(0)
-  lateDeduction        Decimal @default(0) @db.Decimal(12, 2)
+  lateDeduction        Decimal @default(0)
   absentDays           Int     @default(0)
-  absenceDeduction     Decimal @default(0) @db.Decimal(12, 2)
+  absenceDeduction     Decimal @default(0)
   // The inputs and formula lines this line was calculated from, frozen when the run was built.
   calcInputs           Json?
 
@@ -2245,9 +2245,9 @@ model Expense {
   branchId String
   branch   Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
 
-  spentOn      DateTime @db.Date
+  spentOn      DateTime
   category     String
-  amount       Decimal  @db.Decimal(12, 2)
+  amount       Decimal
   note         String?
   // Paid out of the till: counted against expected cash at day close.
   paidFromCash Boolean  @default(false)
@@ -2269,13 +2269,13 @@ model CashClosing {
   branchId String
   branch   Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
 
-  businessDate DateTime @db.Date
-  openingFloat Decimal  @default(0) @db.Decimal(12, 2)
-  cashSales    Decimal  @db.Decimal(12, 2)
-  cashExpenses Decimal  @default(0) @db.Decimal(12, 2)
-  expectedCash Decimal  @db.Decimal(12, 2)
-  countedCash  Decimal  @db.Decimal(12, 2)
-  variance     Decimal  @db.Decimal(12, 2)
+  businessDate DateTime
+  openingFloat Decimal  @default(0)
+  cashSales    Decimal
+  cashExpenses Decimal  @default(0)
+  expectedCash Decimal
+  countedCash  Decimal
+  variance     Decimal
   note         String?
 
   closedById String
@@ -2301,9 +2301,9 @@ model Coupon {
 
   code           String // stored upper-case; unique per branch
   kind           DiscountKind
-  value          Decimal      @db.Decimal(12, 2)
-  minOrderAmount Decimal      @default(0) @db.Decimal(12, 2)
-  maxDiscount    Decimal?     @db.Decimal(12, 2) // cap for PERCENT coupons
+  value          Decimal
+  minOrderAmount Decimal      @default(0)
+  maxDiscount    Decimal? // cap for PERCENT coupons
   validFrom      DateTime?
   validUntil     DateTime?
   usageLimit     Int?
@@ -2324,8 +2324,8 @@ model Promotion {
 
   name        String
   kind        DiscountKind
-  value       Decimal      @db.Decimal(12, 2)
-  daysOfWeek  Int[] // 0 = Sunday
+  value       Decimal
+  daysOfWeek Json @default("[]") // 0 = Sunday
   startMinute Int
   endMinute   Int
   isActive    Boolean      @default(true)
@@ -2379,8 +2379,8 @@ model Equipment {
   name                String
   location            String?
   serviceIntervalDays Int?
-  lastServicedAt      DateTime? @db.Date
-  nextDueAt           DateTime? @db.Date
+  lastServicedAt      DateTime?
+  nextDueAt           DateTime?
   notes               String?
   isActive            Boolean   @default(true)
   createdAt           DateTime  @default(now())
@@ -2396,8 +2396,8 @@ model ServiceLog {
   equipmentId String
   equipment   Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
 
-  servicedAt DateTime @db.Date
-  cost       Decimal? @db.Decimal(12, 2)
+  servicedAt DateTime
+  cost       Decimal?
   note       String?
   createdAt  DateTime @default(now())
 
@@ -2449,7 +2449,7 @@ model WebhookEndpoint {
 
   url         String
   secret      String // sealed (auth/totp.ts sealSecret); shown in full once
-  events      String[] @default([])
+  events Json @default("[]")
   description String?
   isActive    Boolean  @default(true)
   createdAt   DateTime @default(now())
@@ -2494,7 +2494,7 @@ model Budget {
 
   month    String // "YYYY-MM"
   category String
-  amount   Decimal @db.Decimal(12, 2)
+  amount   Decimal
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -2516,10 +2516,10 @@ model BankTransaction {
   branchId String
   branch   Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
 
-  postedOn    DateTime     @db.Date
+  postedOn    DateTime
   description String
   reference   String       @default("") // "" not null, so the unique key dedupes re-imports
-  amount      Decimal      @db.Decimal(12, 2)
+  amount      Decimal
   status      BankTxStatus @default(UNMATCHED)
   expenseId   String?
   createdAt   DateTime     @default(now())
@@ -2541,8 +2541,8 @@ model StockTransfer {
   toBranchName   String
   ingredientName String
   unit           String
-  quantity       Decimal  @db.Decimal(12, 3)
-  unitCost       Decimal  @db.Decimal(12, 4)
+  quantity       Decimal
+  unitCost       Decimal
   note           String?
   createdById    String
   createdAt      DateTime @default(now())
@@ -2585,7 +2585,7 @@ model ReportSchedule {
   reportKey  String
   frequency  ReportFrequency
   format     String          @default("xlsx") // csv | xlsx | pdf
-  recipients String[]
+  recipients Json @default("[]")
   isActive   Boolean         @default(true)
   lastSentAt DateTime?
   lastError  String?
@@ -2693,7 +2693,7 @@ model SyncState {
   id          Int       @id @default(1)
   enabled     Boolean   @default(false)
   role        String    @default("client")
-  deviceId    String    @default(dbgenerated("md5(((random())::text || (clock_timestamp())::text))"))
+  deviceId    String    @default(uuid())
   serverUrl   String?
   apiKey      String?
   seeded      Boolean   @default(false)
@@ -2711,9 +2711,9 @@ model SyncChange {
   tbl    String
   pk     Json
   pkKey  String
-  op     String   @db.Char(1)
+  op     String
   row    Json?
-  ts     DateTime @db.Timestamptz(3)
+  ts     DateTime
   origin String
 
   @@index([tbl, pkKey], map: "sync_changes_row_idx")
@@ -2869,13 +2869,13 @@ model PaymentGatewayCatalogEntry {
   restaurant   Restaurant? @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
   key          String
   name         String
-  countries    String[] // ISO 3166-1 alpha-2
+  countries Json @default("[]") // ISO 3166-1 alpha-2
   integration  String // e.g. "Hosted payment link", "Hosted checkout"
   docsUrl      String
   // Adapter that implements it, or null when it is listed for reference only.
   adapter      String?
   notes        String?
-  sources      String[]
+  sources Json @default("[]")
   researchedAt String?
   active       Boolean     @default(true)
   updatedAt    DateTime    @updatedAt
@@ -2898,8 +2898,8 @@ model PaymentGatewayConnection {
   // Encrypted JSON (secret-box), kept separately so test and live never mix.
   testCredentialsEnc String?
   liveCredentialsEnc String?
-  testKeys           String[] // names of the fields that are set, never values
-  liveKeys           String[]
+  testKeys Json @default("[]") // names of the fields that are set, never values
+  liveKeys Json @default("[]")
   lastError          String?
   lastTestedAt       DateTime?
   lastTestOk         Boolean?
@@ -3034,21 +3034,21 @@ model ProductionEntry {
 
   // Manufacturing costing, frozen when the batch is posted. null when the batch was recorded without costing.
   costed             Boolean   @default(false)
-  ingredientCost     Decimal?  @db.Decimal(14, 4)
-  additionalCost     Decimal?  @db.Decimal(14, 4)
-  totalCost          Decimal?  @db.Decimal(14, 4)
-  unitCost           Decimal?  @db.Decimal(14, 4) // cost per finished unit of the primary output
+  ingredientCost     Decimal?
+  additionalCost     Decimal?
+  totalCost          Decimal?
+  unitCost           Decimal? // cost per finished unit of the primary output
   manufacturedOn     DateTime?
   expiryDate         DateTime?
   // Menu selling price proposed from this batch (applied only at posting, by someone allowed to).
   priceMenuItemId    String?
-  proposedPrice      Decimal?  @db.Decimal(12, 2)
-  expectedPrice      Decimal?  @db.Decimal(12, 2)
+  proposedPrice      Decimal?
+  expectedPrice      Decimal?
   priceChangeId      String?
   // The menu item this product is sold as and its selling price when the batch was posted (before any change made
   // by the batch). Frozen history: later price edits never alter it.
   menuItemId         String?
-  sellingPriceAtPost Decimal?  @db.Decimal(12, 2)
+  sellingPriceAtPost Decimal?
   // Optional quality inspection. All null = "Not recorded"; it never implies the batch passed.
   qualityResult      String? // PASS | FAIL | NEEDS_REVIEW
   qualityGrade       String?
@@ -3099,29 +3099,29 @@ model ProductionLine {
   ingredient   Ingredient         @relation(fields: [ingredientId], references: [id], onDelete: Restrict)
 
   // As typed by the cook (e.g. 6 KG) and the same amount in the item's own stock unit.
-  enteredQuantity Decimal        @db.Decimal(12, 3)
+  enteredQuantity Decimal
   enteredUnit     IngredientUnit
-  quantity        Decimal        @db.Decimal(12, 3)
+  quantity        Decimal
   // Costing: the rate per STOCK unit used for this batch and the resulting line cost (frozen at posting).
-  unitRate        Decimal?       @db.Decimal(14, 4)
-  lineCost        Decimal?       @db.Decimal(16, 4)
+  unitRate        Decimal?
+  lineCost        Decimal?
 
   // Manufacturing journal v2 (all optional, so every earlier row stays valid and means exactly what it did).
   // OUTPUT: `quantity` is the GOOD (saleable) quantity that is added to stock; rejected pieces are only recorded.
-  rejectedQuantity     Decimal  @default(0) @db.Decimal(12, 3)
+  rejectedQuantity     Decimal  @default(0)
   // Row-level place. locationId is a plain column (no FK) so history survives a place being renamed or retired;
   // locationName is the name at posting. null = the item's "unassigned" stock, exactly as before.
   locationId           String?
   locationName         String?
   lotNumber            String?
   // INPUT: what the recipe expected for this batch (stock unit), frozen with the voucher.
-  expectedQuantity     Decimal? @db.Decimal(12, 3)
+  expectedQuantity     Decimal?
   // INPUT: tie this material wholly to one finished product (direct material); null = shared cost.
   directToIngredientId String?
   // OUTPUT: split of shared cost and the result, frozen at posting.
-  allocationPercent    Decimal? @db.Decimal(7, 3)
-  allocatedCost        Decimal? @db.Decimal(16, 4)
-  goodUnitCost         Decimal? @db.Decimal(14, 4)
+  allocationPercent    Decimal?
+  allocatedCost        Decimal?
+  goodUnitCost         Decimal?
 
   @@index([entryId])
   @@index([ingredientId])
@@ -3140,9 +3140,9 @@ model WasteEntry {
   ingredientId String
   ingredient   Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Restrict)
 
-  enteredQuantity Decimal        @db.Decimal(12, 3)
+  enteredQuantity Decimal
   enteredUnit     IngredientUnit
-  quantity        Decimal        @db.Decimal(12, 3)
+  quantity        Decimal
 
   reason               WasteReason
   shift                String?
@@ -3227,15 +3227,15 @@ model PhoneTillClosing {
   branch       Branch   @relation(fields: [branchId], references: [id], onDelete: Cascade)
   deviceId     String
   deviceName   String
-  businessDate DateTime @db.Date
-  openingFloat Decimal  @default(0) @db.Decimal(12, 2)
-  cashSales    Decimal  @db.Decimal(12, 2)
-  cashRefunds  Decimal  @default(0) @db.Decimal(12, 2)
-  cashExpenses Decimal  @default(0) @db.Decimal(12, 2)
-  expectedCash Decimal  @db.Decimal(12, 2)
-  countedCash  Decimal  @db.Decimal(12, 2)
-  variance     Decimal  @db.Decimal(12, 2)
-  netSales     Decimal  @default(0) @db.Decimal(12, 2)
+  businessDate DateTime
+  openingFloat Decimal  @default(0)
+  cashSales    Decimal
+  cashRefunds  Decimal  @default(0)
+  cashExpenses Decimal  @default(0)
+  expectedCash Decimal
+  countedCash  Decimal
+  variance     Decimal
+  netSales     Decimal  @default(0)
   closedByName String?
   closedAt     DateTime
   syncedById   String
@@ -3290,7 +3290,7 @@ model StockLevel {
   ingredient   Ingredient    @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
   locationId   String
   location     StockLocation @relation(fields: [locationId], references: [id], onDelete: Cascade)
-  quantity     Decimal       @default(0) @db.Decimal(12, 3)
+  quantity     Decimal       @default(0)
   updatedAt    DateTime      @updatedAt
 
   @@unique([ingredientId, locationId])
@@ -3305,7 +3305,7 @@ model LocationTransfer {
   ingredientId   String
   fromLocationId String?
   toLocationId   String
-  quantity       Decimal  @db.Decimal(12, 3)
+  quantity       Decimal
   note           String?
   idempotencyKey String?
   createdById    String
@@ -3444,7 +3444,7 @@ model ProductionCost {
   entry       ProductionEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
   category    String
   description String?
-  amount      Decimal         @db.Decimal(14, 2)
+  amount      Decimal
   included    Boolean         @default(true)
 
   @@index([entryId])
@@ -3456,13 +3456,13 @@ model MenuPriceChange {
   id                String   @id @default(cuid())
   branchId          String
   menuItemId        String
-  oldPrice          Decimal  @db.Decimal(12, 2)
-  newPrice          Decimal  @db.Decimal(12, 2)
+  oldPrice          Decimal
+  newPrice          Decimal
   changedById       String
   changedAt         DateTime @default(now())
   source            String   @default("STOCK_JOURNAL")
   productionEntryId String?
-  unitCostAtChange  Decimal? @db.Decimal(14, 4)
+  unitCostAtChange  Decimal?
 
   @@index([branchId, changedAt])
   @@index([menuItemId, changedAt])
@@ -3619,7 +3619,7 @@ model ProductRecipe {
   outputIngredientId String
   outputIngredient   Ingredient @relation(fields: [outputIngredientId], references: [id], onDelete: Cascade)
   name               String
-  baseOutputQty      Decimal    @db.Decimal(12, 3) // good output this recipe makes, in the output item's stock unit
+  baseOutputQty      Decimal // good output this recipe makes, in the output item's stock unit
   version            Int        @default(1)
   isActive           Boolean    @default(true)
   notes              String?
@@ -3640,7 +3640,7 @@ model ProductRecipeLine {
   recipe       ProductRecipe  @relation(fields: [recipeId], references: [id], onDelete: Cascade)
   ingredientId String
   ingredient   Ingredient     @relation(fields: [ingredientId], references: [id], onDelete: Restrict)
-  quantity     Decimal        @db.Decimal(12, 3) // for baseOutputQty, in `unit`
+  quantity     Decimal // for baseOutputQty, in `unit`
   unit         IngredientUnit
 
   @@unique([recipeId, ingredientId])
@@ -3717,9 +3717,9 @@ model StockJournalLine {
 
   // OUT = leaves stock (or leaves the "from" place for a transfer); IN = enters stock (corrections only).
   direction       String
-  enteredQuantity Decimal        @db.Decimal(12, 3)
+  enteredQuantity Decimal
   enteredUnit     IngredientUnit
-  quantity        Decimal        @db.Decimal(12, 3) // in the item's stock unit
+  quantity        Decimal // in the item's stock unit
 
   // Places are plain columns plus the name at the time, so history survives a rename. null from = unassigned stock.
   fromLocationId   String?
@@ -3731,7 +3731,7 @@ model StockJournalLine {
   note         String?
   // The item's weighted-average cost per stock unit when posted (the app's cost basis); display only, never posted
   // to any account. null on drafts and for items with no cost yet.
-  unitCost     Decimal?     @db.Decimal(14, 4)
+  unitCost     Decimal?
   // WASTE: the waste record this line created when posted.
   wasteEntryId String?
 

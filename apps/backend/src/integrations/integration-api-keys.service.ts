@@ -8,6 +8,7 @@ import type {
   CreateIntegrationApiKeyDto,
   SessionUser,
 } from '@urbanbite/types';
+import { asStringArray } from '../common/utils/json-array';
 import { PrismaService } from '../prisma/prisma.service';
 import { BranchAccessService } from '../common/services/branch-access.service';
 
@@ -24,7 +25,7 @@ export class IntegrationApiKeysService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly branchAccess: BranchAccessService,
-  ) {}
+  ) { }
 
   private generateToken(): { raw: string; hash: string; lastFour: string } {
     const raw = `${TOKEN_PREFIX}${randomBytes(24).toString('base64url')}`;
@@ -128,7 +129,7 @@ export class IntegrationApiKeysService {
           restaurantId: old.restaurantId,
           branchId: old.branchId,
           name: old.name,
-          scopes: old.scopes,
+          scopes: asStringArray(old.scopes),
           expiresAt: old.expiresAt,
           tokenHash: hash,
           lastFour,

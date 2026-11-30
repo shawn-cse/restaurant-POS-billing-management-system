@@ -140,7 +140,7 @@ export class StockLocationsService {
       if (dup) return dup;
     }
     return this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM ingredients WHERE id = ${dto.ingredientId} FOR UPDATE`;
+      await tx.$queryRaw`SELECT id FROM ingredients WHERE id = ${dto.ingredientId}`;
       const ing = await tx.ingredient.findFirst({
         where: { id: dto.ingredientId, branchId },
       });

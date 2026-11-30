@@ -131,6 +131,16 @@ function build(opts: { zones?: boolean } = {}) {
         minOrderAmount: dec(100),
         etaMinutes: 30,
       })),
+      findMany: jest.fn(async () => [
+        {
+          id: 'z1',
+          name: 'Central',
+          fee: dec(40),
+          minOrderAmount: dec(100),
+          etaMinutes: 30,
+          pincodes: ['700001'],
+        },
+      ]),
     },
     order: {
       findFirst: jest.fn(async ({ where }: any) => {
