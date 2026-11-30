@@ -193,7 +193,6 @@ export class DeliveryService {
       );
 
     const result = await this.prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT 1 FROM "orders" WHERE "id" = ${orderId} AND "branchId" = ${branchId} FOR UPDATE`;
       const order = await tx.order.findFirst({
         where: { id: orderId, branchId, type: 'DELIVERY' },
       });

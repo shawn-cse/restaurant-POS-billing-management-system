@@ -1,6 +1,6 @@
 # UrbanBite — Restaurant POS & Management System
 
-UrbanBite is a self-hosted, web-based restaurant POS and management platform for dine-in orders, takeaway, table management, kitchen display (KDS), inventory, accounting, and staff operations.
+Self-hosted restaurant POS and management platform for dine-in orders, takeaway, tables, kitchen display (KDS), inventory, accounting, and staff operations.
 
 ---
 
@@ -14,42 +14,57 @@ UrbanBite is a self-hosted, web-based restaurant POS and management platform for
 
 ## Prerequisites
 
-- **Node.js 22 LTS**
-- **pnpm** (`corepack enable`)
+Open the terminal in VS Code and run:
 
-No Docker, WSL, or separate database server is required — UrbanBite uses an embedded **SQLite** database stored persistently in `apps/backend/data/urbanbite.db`.
+1. **Install Node.js 22 LTS:**
+   ```bash
+   winget install -e --id OpenJS.NodeJS.LTS
+   ```
+   *(Or download from [nodejs.org](https://nodejs.org/), then restart VS Code.)*
+
+2. **Enable `pnpm`:**
+   ```bash
+   corepack enable
+   corepack prepare pnpm@11.10.0 --activate
+   ```
+
+3. **Verify installation:**
+   ```bash
+   node -v
+   pnpm -v
+   ```
 
 ---
 
 ## Quick Start
+
+Open the project folder in VS Code and run:
 
 ```bash
 pnpm install
 pnpm dev
 ```
 
-On startup, `pnpm dev` automatically:
-1. Creates `apps/backend/.env` with a generated `JWT_SECRET` and SQLite configuration (if not already present).
-2. Creates local data folders (`apps/backend/data/{uploads,backups,state}`).
-3. Runs SQLite database migrations (`prisma migrate deploy`).
-4. Seeds roles, permissions, default restaurant/branch, demo data, and the `admin` account.
-5. Starts the backend API (`http://localhost:4001`) and Next.js frontend (`http://localhost:3000`).
-
-Open **[http://localhost:3000](http://localhost:3000)** in your browser.
+`pnpm dev` automatically creates `apps/backend/.env`, initializes the SQLite database, applies migrations, seeds demo data, and starts:
+- **Web UI:** [http://localhost:3000](http://localhost:3000)
+- **Backend API:** [http://localhost:4001/api](http://localhost:4001/api)
 
 ---
 
-## Useful Commands
+## Commands
 
-- **Run tests:** `pnpm test`
-- **Typecheck:** `pnpm typecheck`
-- **Build all apps:** `pnpm build`
+| Command | Purpose |
+| :--- | :--- |
+| `pnpm dev` | Start backend & frontend in development mode |
+| `pnpm build` | Build all apps and packages |
+| `pnpm typecheck` | Run TypeScript typechecking |
+| `pnpm test` | Run unit test suites |
 
 ---
 
 ## Data & Backups
 
-- **Database file:** `apps/backend/data/urbanbite.db` (persisted across restarts in WAL mode)
-- **Uploaded images:** `apps/backend/data/uploads/`
-- **Pre-restore safety backups:** `apps/backend/data/backups/`
-- **Original PostgreSQL migrations backup:** `apps/backend/prisma/migrations_postgres_backup/`
+- **Database:** `apps/backend/data/urbanbite.db`
+- **Uploads:** `apps/backend/data/uploads/`
+- **Pre-restore backups:** `apps/backend/data/backups/`
+- **Legacy PostgreSQL migrations backup:** `apps/backend/prisma/migrations_postgres_backup/`
