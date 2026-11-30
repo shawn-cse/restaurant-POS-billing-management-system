@@ -12,6 +12,22 @@ UrbanBite is a self-hosted, web-based restaurant POS and management platform for
 
 ---
 
+## Prerequisites (Windows)
+
+1. Install **VS Code**.
+2. Install **WSL**:
+   ```powershell
+   wsl --install
+   ```
+3. **Restart your computer.**
+4. Install **Docker Desktop**:
+   ```powershell
+   winget install -e --id Docker.DockerDesktop
+   ```
+5. **Launch Docker Desktop.**
+
+---
+
 ## Docker Setup
 
 - **Web UI:** [http://localhost:9000](http://localhost:9000) (`UrbanBite_Restaurant_Web`)
