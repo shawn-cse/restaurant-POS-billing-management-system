@@ -56,4 +56,34 @@ docker compose down
 
 ## Essential Links
 
-- **Web UI:** [http://localhost:9000](http://localhost:9000) (`UrbanBite_Restaurant_Web`)
+- **Web UI (Docker):** [http://localhost:9000](http://localhost:9000) (`UrbanBite_Restaurant_Web`)
+
+---
+
+## Setup Without Docker (Local Development)
+
+### Prerequisites
+- **Node.js 22+** and **pnpm** (`corepack enable`)
+- **PostgreSQL 16** running locally on port `5432` (with an empty database, e.g. `urbanbite_restaurant`)
+
+### Steps
+
+1. **Configure backend environment:**
+   ```powershell
+   Copy-Item apps/backend/.env.example apps/backend/.env
+   ```
+   In `apps/backend/.env`, set your PostgreSQL `DATABASE_URL`, a 32+ character `JWT_SECRET`, and `CORS_ORIGIN="http://localhost:3000"`.
+
+2. **Install dependencies, build shared types, and set up the database:**
+   ```powershell
+   pnpm install
+   pnpm --filter @urbanbite/types build
+   pnpm --filter @urbanbite/backend exec prisma generate
+   pnpm --filter @urbanbite/backend exec prisma migrate deploy
+   ```
+
+3. **Start backend and frontend:**
+   ```powershell
+   pnpm dev
+   ```
+   Open **[http://localhost:3000](http://localhost:3000)** and sign in with `admin` / `abc123`.
