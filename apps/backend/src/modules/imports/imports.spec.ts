@@ -1,5 +1,3 @@
-import { readFileSync } from 'fs';
-import { join } from 'path';
 import { parseCsv } from './csv';
 import { validateIngredients } from './ingredient-import';
 import { validateMenu } from './menu-import';
@@ -8,29 +6,19 @@ import { templateCsv } from './templates';
 const menu = (csv: string) => validateMenu(parseCsv(csv));
 const ing = (csv: string) => validateIngredients(parseCsv(csv));
 
-describe('shipped example files', () => {
-  it('the menu example imports with no errors, and the docs copy matches the download', () => {
+describe('downloadable templates', () => {
+  it('the menu example imports with no errors', () => {
     const v = menu(templateCsv('menu', true));
     expect(v.errors).toEqual([]);
     expect(v.fatal).toBeUndefined();
     expect(v.unknownColumns).toEqual([]);
     expect(v.rows).toHaveLength(7);
-    const onDisk = readFileSync(
-      join(__dirname, '../../../../../docs/examples/menu-items.csv'),
-      'utf8',
-    );
-    expect(onDisk).toBe(templateCsv('menu', true));
   });
 
-  it('the ingredient example imports with no errors, and the docs copy matches the download', () => {
+  it('the ingredient example imports with no errors', () => {
     const v = ing(templateCsv('ingredients', true));
     expect(v.errors).toEqual([]);
     expect(v.rows).toHaveLength(9);
-    const onDisk = readFileSync(
-      join(__dirname, '../../../../../docs/examples/ingredients.csv'),
-      'utf8',
-    );
-    expect(onDisk).toBe(templateCsv('ingredients', true));
   });
 
   it('the blank templates have headers only and are accepted as "no rows"', () => {

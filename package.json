@@ -19,20 +19,19 @@
     "nextjs"
   ],
   "scripts": {
-    "postinstall": "pnpm --filter @urbanbite/types build && pnpm --filter @urbanbite/backend exec prisma generate",
-    "predev": "node scripts/bootstrap.mjs",
-    "dev": "turbo run dev",
+    "postinstall": "pnpm --filter @urbanbite/types build && pnpm --filter @urbanbite/backend prisma:generate",
+    "dev": "node scripts/bootstrap.mjs && turbo run dev",
     "build": "turbo run build",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test"
   },
   "devDependencies": {
-    "turbo": "^2.10.9",
-    "typescript": "^5.9.3"
+    "turbo": "^2.11.13",
+    "typescript": "^6.0.0"
   },
-  "packageManager": "pnpm@11.10.0",
+  "packageManager": "pnpm@12.23.0",
   "engines": {
-    "node": ">=22"
+    "node": "^24.15.0 || >=26.0.0"
   }
 }

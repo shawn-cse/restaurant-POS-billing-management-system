@@ -1,70 +1,55 @@
-# UrbanBite — Restaurant POS & Management System
+# UrbanBite
 
-Self-hosted restaurant POS and management platform for dine-in orders, takeaway, tables, kitchen display (KDS), inventory, accounting, and staff operations.
+Self-hosted restaurant POS and management app for orders, tables, kitchen displays, inventory, accounting, and staff.
 
----
+## First-time setup
 
-## Demo Credentials
+Install Node.js 26 LTS, then restart VS Code or open a new terminal so Node.js is on PATH. On Windows, you can run `winget install --exact --id OpenJS.NodeJS.LTS`. [Node.js downloads](https://nodejs.org/en/download/)
 
-| Role | Username | Email | Password | Access |
-| :--- | :--- | :--- | :--- | :--- |
-| **Owner / Admin** | `admin` | `admin@gmail.com` | `abc123` | Full dashboard access |
+Clone the repository if you need a copy. If you already have it, open the project folder and skip these two commands.
 
----
+```sh
+git clone https://github.com/shawn-cse/restaurant-POS-billing-management-system.git
+cd restaurant-POS-billing-management-system
+```
 
-## Prerequisites
+Run these commands from the project root.
 
-Open the terminal in VS Code and run:
-
-1. **Install Node.js 22 LTS:**
-   ```bash
-   winget install -e --id OpenJS.NodeJS.LTS
-   ```
-   *(Or download from [nodejs.org](https://nodejs.org/), then restart VS Code.)*
-
-2. **Enable `pnpm`:**
-   ```bash
-   corepack enable
-   corepack prepare pnpm@11.10.0 --activate
-   ```
-
-3. **Verify installation:**
-   ```bash
-   node -v
-   pnpm -v
-   ```
-
----
-
-## Quick Start
-
-Open the project folder in VS Code and run:
-
-```bash
-pnpm install
+```sh
+npm install --global pnpm@12.23.0
+node --version
+pnpm --version
+pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-`pnpm dev` automatically creates `apps/backend/.env`, initializes the SQLite database, applies migrations, seeds demo data, and starts:
-- **Web UI:** [http://localhost:3000](http://localhost:3000)
-- **Backend API:** [http://localhost:4001/api](http://localhost:4001/api)
+The first start creates `apps/backend/.env`, applies the SQLite migrations, and creates the demo data. SQLite runs locally with the app.
 
----
+| Open | Address |
+| --- | --- |
+| Web app | [http://localhost:3000](http://localhost:3000) |
+| API documentation | [http://localhost:4001/api/docs](http://localhost:4001/api/docs) |
 
-## Commands
+Sign in with **`admin`** or **`admin@gmail.com`** and password **`abc123`**.
+
+## Reopen the project
+
+Open the project folder in VS Code and run this from the project root.
+
+```sh
+pnpm dev
+```
+
+Open [http://localhost:3000](http://localhost:3000). Press `Ctrl+C` in the terminal to stop both apps. If you pulled changes to the dependencies or lockfile, run `pnpm install --frozen-lockfile` before starting.
+
+## Development commands
 
 | Command | Purpose |
-| :--- | :--- |
-| `pnpm dev` | Start backend & frontend in development mode |
-| `pnpm build` | Build all apps and packages |
-| `pnpm typecheck` | Run TypeScript typechecking |
-| `pnpm test` | Run unit test suites |
+| --- | --- |
+| `pnpm build` | Build both apps and the shared types |
+| `pnpm typecheck` | Check TypeScript across the workspace |
+| `pnpm test` | Run the unit tests |
+| `pnpm lint` | Run both apps' linters. The backend linter applies automatic fixes. |
+| `pnpm --filter @urbanbite/backend prisma:migrate --name <name>` | Create and apply a migration after editing the Prisma schema |
 
----
-
-## Data & Backups
-
-- **Database:** `apps/backend/data/urbanbite.db`
-- **Uploads:** `apps/backend/data/uploads/`
-- **Pre-restore backups:** `apps/backend/data/backups/`
-- **Legacy PostgreSQL migrations backup:** `apps/backend/prisma/migrations_postgres_backup/`
+Local data lives in `apps/backend/data/`. The database is `urbanbite.db` and uploads and pre-restore backups are in `uploads/` and `backups/`.

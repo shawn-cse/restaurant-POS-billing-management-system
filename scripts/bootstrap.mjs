@@ -1,22 +1,35 @@
 import { execSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  closeSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { join, resolve } from 'node:path';
+import { parseEnv } from 'node:util';
 
 const root = process.cwd();
 const backendDir = join(root, 'apps', 'backend');
 const dataDir = join(backendDir, 'data');
+
+if (!existsSync(join(root, 'node_modules'))) {
+  throw new Error('Dependencies not installed. Run "pnpm install" first.');
+}
 
 for (const sub of ['', 'uploads', 'state', 'backups']) {
   mkdirSync(sub ? join(dataDir, sub) : dataDir, { recursive: true });
 }
 
 const envPath = join(backendDir, '.env');
+const defaultDatabaseUrl = 'file:../data/urbanbite.db';
 const generateSecret = () => randomBytes(32).toString('hex');
 
 if (!existsSync(envPath)) {
   const defaultEnv = [
-    'DATABASE_URL="file:../data/urbanbite.db"',
+    `DATABASE_URL="${defaultDatabaseUrl}"`,
     `JWT_SECRET="${generateSecret()}"`,
     'JWT_EXPIRES_IN="12h"',
     'PORT=4001',
@@ -43,6 +56,14 @@ if (!existsSync(envPath)) {
   }
 }
 
+const databaseUrl =
+  process.env.DATABASE_URL ?? parseEnv(readFileSync(envPath, 'utf8')).DATABASE_URL;
+const databasePath = join(dataDir, 'urbanbite.db');
+// Prisma's SQLite migration engine on Windows requires the file to exist.
+if (databaseUrl === defaultDatabaseUrl && !existsSync(databasePath)) {
+  closeSync(openSync(databasePath, 'a'));
+}
+
 const typesDist = resolve(root, 'packages', 'types', 'dist', 'index.js');
 if (!existsSync(typesDist)) {
   execSync('pnpm --filter @urbanbite/types build', {
@@ -51,21 +72,11 @@ if (!existsSync(typesDist)) {
   });
 }
 
-const prismaClientIndex = resolve(
-  root,
-  'node_modules',
-  '.pnpm',
-);
-if (!existsSync(prismaClientIndex)) {
-  throw new Error('Dependencies not installed. Run "pnpm install" first.');
-}
-
-// Generate Prisma Client if missing or stale, then apply SQLite migrations.
-execSync('pnpm --filter @urbanbite/backend exec prisma generate', {
+execSync('pnpm --filter @urbanbite/backend prisma:generate', {
   cwd: root,
   stdio: 'inherit',
 });
-execSync('pnpm --filter @urbanbite/backend exec prisma migrate deploy', {
+execSync('pnpm --filter @urbanbite/backend prisma:deploy', {
   cwd: root,
   stdio: 'inherit',
 });

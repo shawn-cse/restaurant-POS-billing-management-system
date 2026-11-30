@@ -1,9 +1,9 @@
 import { BadRequestException } from '@nestjs/common';
+import type { MulterOptions } from '@nestjs/platform-express/multer/interfaces/multer-options.interface';
 import { randomUUID } from 'node:crypto';
 import { closeSync, openSync, readSync, unlinkSync } from 'node:fs';
 import { extname } from 'node:path';
-import type { Request } from 'express';
-import { diskStorage, type FileFilterCallback } from 'multer';
+import { diskStorage } from 'multer';
 import { assertValidImageSignature, uploadsDir } from './image-upload.config';
 
 // Adverts for the customer screen: pictures (jpg, png, webp, gif, up to 5 MB) and short videos
@@ -13,18 +13,14 @@ const VIDEO = new Set(['.mp4', '.webm']);
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 export const MAX_VIDEO_BYTES = 60 * 1024 * 1024;
 
-export const mediaUploadOptions = {
+export const mediaUploadOptions: MulterOptions = {
   storage: diskStorage({
     destination: (_req, _file, cb) => cb(null, uploadsDir()),
     filename: (_req, file, cb) =>
       cb(null, `${randomUUID()}${extname(file.originalname).toLowerCase()}`),
   }),
   limits: { fileSize: MAX_VIDEO_BYTES },
-  fileFilter: (
-    _req: Request,
-    file: Express.Multer.File,
-    cb: FileFilterCallback,
-  ) => {
+  fileFilter: (_req, file, cb) => {
     const ext = extname(file.originalname).toLowerCase();
     const ok =
       (IMAGE.has(ext) && file.mimetype.startsWith('image/')) ||
@@ -34,6 +30,7 @@ export const mediaUploadOptions = {
         new BadRequestException(
           'Use a picture (jpg, png, webp, gif) or a video (mp4, webm)',
         ),
+        false,
       );
     cb(null, true);
   },

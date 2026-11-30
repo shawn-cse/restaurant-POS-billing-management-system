@@ -1,9 +1,9 @@
 import { BadRequestException } from '@nestjs/common';
+import type { MulterOptions } from '@nestjs/platform-express/multer/interfaces/multer-options.interface';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, unlinkSync } from 'node:fs';
 import { extname, join } from 'node:path';
-import type { Request } from 'express';
-import { diskStorage, type FileFilterCallback } from 'multer';
+import { diskStorage } from 'multer';
 
 // Persisted separately from the app's own image (a bind/named volume in
 // docker-compose.yml) so uploaded menu photos survive container rebuilds,
@@ -19,7 +19,7 @@ export function uploadsDir(): string {
 const ALLOWED_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif']);
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
 
-export const imageUploadOptions = {
+export const imageUploadOptions: MulterOptions = {
   storage: diskStorage({
     destination: (_req, _file, cb) => cb(null, uploadsDir()),
     filename: (_req, file, cb) => {
@@ -28,17 +28,14 @@ export const imageUploadOptions = {
     },
   }),
   limits: { fileSize: MAX_FILE_SIZE_BYTES },
-  fileFilter: (
-    _req: Request,
-    file: Express.Multer.File,
-    cb: FileFilterCallback,
-  ) => {
+  fileFilter: (_req, file, cb) => {
     const ext = extname(file.originalname).toLowerCase();
     if (!ALLOWED_EXTENSIONS.has(ext) || !file.mimetype.startsWith('image/')) {
       cb(
         new BadRequestException(
           'Only image files (jpg, png, webp, gif) are allowed',
         ),
+        false,
       );
       return;
     }
