@@ -1,21 +1,20 @@
-# Green Hospital — Clinical Appointment & Management System
+# Urban Bite — Restaurant POS & Management System
 
-Green Hospital is a web-based hospital appointment and management system. Patients book consultations and track tickets, doctors manage schedules and visits, receptionists handle front-desk bookings and cash payments, and administrators manage departments, rooms, staff, refunds, and reports.
+Urban Bite is a web-based restaurant POS, billing, and management system. Cashiers and servers manage tables, dine-in/takeaway orders, and payments; kitchen staff track tickets on the Kitchen Display System (KDS); guests order via QR tables or self-service kiosks; and owners manage menus, inventory, staff, payroll, and reports.
 
-**Tech Stack:** React · TypeScript · Vite · Express · Prisma · SQLite · pnpm
+**Tech Stack:** Next.js · React · TypeScript · NestJS · Prisma · SQLite · pnpm
 
 ## Demo Login
 
 | Role | Portal | Username | Email | Password |
 | :--- | :--- | :--- | :--- | :--- |
-| Administrator | Doctor & Staff | `admin` | `admin@greenhospital.local` | `abc123` |
-| Doctor | Doctor & Staff | `karim` | `karim@gmail.com` | `abc123` |
-| Receptionist | Doctor & Staff | `shirin` | `shirin.reception@gmail.com` | `abc123` |
-| Patient | Patient | `patient1` | `patient.amin1@gmail.com` | `abc123` |
+| Owner | Dashboard & POS (`/login`) | `admin` | `admin@gmail.com` | `abc123` |
+
+*(Seeded via `pnpm --filter @urbanbite/backend prisma:seed`, or register a new owner account at `/signup` on first run.)*
 
 ## Prerequisites (Windows)
 
-Install **Node.js 22 LTS** in PowerShell, then reopen your terminal and install **pnpm**:
+Install **Node.js 24 LTS** in PowerShell, then reopen your terminal and install **pnpm**:
 
 ```powershell
 winget install -e --id OpenJS.NodeJS.LTS
@@ -38,12 +37,13 @@ pnpm install
 pnpm dev
 ```
 
-- Automatically creates `.env`, generates Prisma Client, initializes the local SQLite database at `server/data/green_hospital.db`, and seeds the starter accounts on an empty database.
-- Open `http://localhost:8000`.
+- Automatically creates `apps/backend/.env`, generates Prisma Client, initializes the local SQLite database at `apps/backend/data/urbanbite.db`, and applies migrations.
+- *(Optional)* In another terminal, run `pnpm --filter @urbanbite/backend prisma:seed` to load the demo owner account, tables, menu, and sample orders.
+- Open `http://localhost:3000` (backend API runs on `http://localhost:4001`).
 
 ## Reopen or Rebuild
 
-To reopen or rebuild after changes, stop any running server (`Ctrl + C`) and run (all saved data persists in `server/data/green_hospital.db`):
+To reopen or rebuild after changes, stop any running server (`Ctrl + C`) and run (all saved data persists in `apps/backend/data/urbanbite.db`):
 
 ```powershell
 pnpm install
