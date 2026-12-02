@@ -1,55 +1,52 @@
-# UrbanBite
+# Green Hospital — Clinical Appointment & Management System
 
-Self-hosted restaurant POS and management app for orders, tables, kitchen displays, inventory, accounting, and staff.
+Green Hospital is a web-based hospital appointment and management system. Patients book consultations and track tickets, doctors manage schedules and visits, receptionists handle front-desk bookings and cash payments, and administrators manage departments, rooms, staff, refunds, and reports.
 
-## First-time setup
+**Tech Stack:** React · TypeScript · Vite · Express · Prisma · SQLite · pnpm
 
-Install Node.js 26 LTS, then restart VS Code or open a new terminal so Node.js is on PATH. On Windows, you can run `winget install --exact --id OpenJS.NodeJS.LTS`. [Node.js downloads](https://nodejs.org/en/download/)
+## Demo Login
 
-Clone the repository if you need a copy. If you already have it, open the project folder and skip these two commands.
+| Role | Portal | Username | Email | Password |
+| :--- | :--- | :--- | :--- | :--- |
+| Administrator | Doctor & Staff | `admin` | `admin@greenhospital.local` | `abc123` |
+| Doctor | Doctor & Staff | `karim` | `karim@gmail.com` | `abc123` |
+| Receptionist | Doctor & Staff | `shirin` | `shirin.reception@gmail.com` | `abc123` |
+| Patient | Patient | `patient1` | `patient.amin1@gmail.com` | `abc123` |
 
-```sh
-git clone https://github.com/shawn-cse/restaurant-POS-billing-management-system.git
-cd restaurant-POS-billing-management-system
+## Prerequisites (Windows)
+
+Install **Node.js 22 LTS** in PowerShell, then reopen your terminal and install **pnpm**:
+
+```powershell
+winget install -e --id OpenJS.NodeJS.LTS
 ```
 
-Run these commands from the project root.
+```powershell
+npm install -g pnpm
+node -v
+pnpm -v
+```
 
-```sh
-npm install --global pnpm@12.23.0
-node --version
-pnpm --version
-pnpm install --frozen-lockfile
+*(No administrator privileges, Docker, or separate database installation required.)*
+
+## First Run
+
+Open the project folder in VS Code and run:
+
+```powershell
+pnpm install
 pnpm dev
 ```
 
-The first start creates `apps/backend/.env`, applies the SQLite migrations, and creates the demo data. SQLite runs locally with the app.
+- Automatically creates `.env`, generates Prisma Client, initializes the local SQLite database at `server/data/green_hospital.db`, and seeds the starter accounts on an empty database.
+- Open `http://localhost:8000`.
 
-| Open | Address |
-| --- | --- |
-| Web app | [http://localhost:3000](http://localhost:3000) |
-| API documentation | [http://localhost:4001/api/docs](http://localhost:4001/api/docs) |
+## Reopen or Rebuild
 
-Sign in with **`admin`** or **`admin@gmail.com`** and password **`abc123`**.
+To reopen or rebuild after changes, stop any running server (`Ctrl + C`) and run (all saved data persists in `server/data/green_hospital.db`):
 
-## Reopen the project
-
-Open the project folder in VS Code and run this from the project root.
-
-```sh
+```powershell
+pnpm install
+pnpm build
 pnpm dev
 ```
-
-Open [http://localhost:3000](http://localhost:3000). Press `Ctrl+C` in the terminal to stop both apps. If you pulled changes to the dependencies or lockfile, run `pnpm install --frozen-lockfile` before starting.
-
-## Development commands
-
-| Command | Purpose |
-| --- | --- |
-| `pnpm build` | Build both apps and the shared types |
-| `pnpm typecheck` | Check TypeScript across the workspace |
-| `pnpm test` | Run the unit tests |
-| `pnpm lint` | Run both apps' linters. The backend linter applies automatic fixes. |
-| `pnpm --filter @urbanbite/backend prisma:migrate --name <name>` | Create and apply a migration after editing the Prisma schema |
-
-Local data lives in `apps/backend/data/`. The database is `urbanbite.db` and uploads and pre-restore backups are in `uploads/` and `backups/`.
