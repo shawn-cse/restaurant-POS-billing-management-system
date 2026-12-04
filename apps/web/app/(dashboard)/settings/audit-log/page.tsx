@@ -5,7 +5,7 @@ import { SettingsTabs } from "@/components/settings/settings-tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -88,22 +88,24 @@ export default function AuditLogPage() {
           <div className="flex flex-wrap items-end gap-4">
             <div className="flex flex-col gap-2">
               <Label htmlFor="audit-from">From</Label>
-              <Input
+              <DatePicker
                 id="audit-from"
-                type="date"
                 value={filters.from ?? ""}
-                onChange={(e) => setDateFilter("from", e.target.value)}
-                className="w-40"
+                max={filters.to || undefined}
+                placeholder="From date"
+                onValueChange={(value) => setDateFilter("from", value)}
+                className="w-44"
               />
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="audit-to">To</Label>
-              <Input
+              <DatePicker
                 id="audit-to"
-                type="date"
                 value={filters.to ?? ""}
-                onChange={(e) => setDateFilter("to", e.target.value)}
-                className="w-40"
+                min={filters.from || undefined}
+                placeholder="To date"
+                onValueChange={(value) => setDateFilter("to", value)}
+                className="w-44"
               />
             </div>
             {filters.from || filters.to ? (

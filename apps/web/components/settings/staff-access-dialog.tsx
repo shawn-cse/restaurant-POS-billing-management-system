@@ -5,6 +5,7 @@ import { ShieldCheck } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
 import {
   Dialog,
   DialogContent,
@@ -179,7 +180,7 @@ export function StaffAccessDialog({ member }: { member: StaffMember }) {
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="flex flex-col gap-2">
                 <Label htmlFor="ov-until">Exceptions end on (optional)</Label>
-                <Input id="ov-until" type="date" min={tomorrow()} value={until} onChange={(e) => setUntil(e.target.value)} />
+                <DatePicker id="ov-until" min={tomorrow()} value={until} onValueChange={setUntil} />
               </div>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="ov-reason">Reason (optional)</Label>

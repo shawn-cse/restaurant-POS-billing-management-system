@@ -4,6 +4,7 @@ import { useState } from "react";
 import { selectClass } from "@/components/inventory/production-entry-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { type DailyVoucher, dailyCsvUrl, useDailyReport } from "@/hooks/use-manufacturing";
@@ -33,8 +34,8 @@ export function DailyProduction({ branchId }: { branchId: string | null }) {
         <a className="text-xs underline" href={dailyCsvUrl(branchId, filters)}>Export CSV (these filters)</a>
       </div>
       <Card className="grid grid-cols-2 gap-3 p-3 sm:grid-cols-3 lg:grid-cols-6">
-        <div className="flex flex-col gap-1.5"><Label htmlFor="d-from">From</Label><Input id="d-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
-        <div className="flex flex-col gap-1.5"><Label htmlFor="d-to">To</Label><Input id="d-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
+        <div className="flex flex-col gap-1.5"><Label htmlFor="d-from">From</Label><DatePicker id="d-from" value={from} onValueChange={setFrom} /></div>
+        <div className="flex flex-col gap-1.5"><Label htmlFor="d-to">To</Label><DatePicker id="d-to" value={to} onValueChange={setTo} /></div>
         <div className="flex flex-col gap-1.5"><Label htmlFor="d-prod">Product</Label><select id="d-prod" className={selectClass} value={productId} onChange={(e) => setProductId(e.target.value)}><option value="">All</option>{(items ?? []).filter((i) => i.kind === "PREPARED").map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</select></div>
         <div className="flex flex-col gap-1.5"><Label htmlFor="d-batch">Batch / reference</Label><Input id="d-batch" value={batchRef} onChange={(e) => setBatchRef(e.target.value)} placeholder="contains…" /></div>
         <div className="flex flex-col gap-1.5"><Label htmlFor="d-po">PO or supplier</Label><Input id="d-po" value={po} onChange={(e) => setPo(e.target.value)} placeholder="PO-0001 or name" /></div>

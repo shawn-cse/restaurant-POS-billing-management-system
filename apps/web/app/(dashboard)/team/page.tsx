@@ -7,6 +7,7 @@ import { Suspense, useState } from "react";
 import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useBranch } from "@/hooks/use-branch";
@@ -67,7 +68,7 @@ function Schedule({ branchId }: { branchId: string | null }) {
             </option>
           ))}
         </select>
-        <Input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
+        <DatePicker value={form.date} onValueChange={(v) => setForm({ ...form, date: v })} />
         <Input type="time" value={form.start} onChange={(e) => setForm({ ...form, start: e.target.value })} />
         <Input type="time" value={form.end} onChange={(e) => setForm({ ...form, end: e.target.value })} />
         <Button onClick={submit} disabled={addShift.isPending}>Add shift</Button>
@@ -281,8 +282,8 @@ function Payroll({ branchId }: { branchId: string | null }) {
         })}
       </Card>
       <Card className="flex flex-wrap items-center gap-3 p-4">
-        <Input type="date" className="w-40" value={period.start} onChange={(e) => setPeriod({ ...period, start: e.target.value })} />
-        <Input type="date" className="w-40" value={period.end} onChange={(e) => setPeriod({ ...period, end: e.target.value })} />
+        <DatePicker className="w-40" value={period.start} onValueChange={(v) => setPeriod({ ...period, start: v })} />
+        <DatePicker className="w-40" value={period.end} onValueChange={(v) => setPeriod({ ...period, end: v })} />
         <Button
           disabled={createRun.isPending}
           onClick={() =>
@@ -327,8 +328,8 @@ function Performance({ branchId }: { branchId: string | null }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex gap-2">
-        <Input type="date" className="w-40" value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} />
-        <Input type="date" className="w-40" value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} />
+        <DatePicker className="w-40" value={range.from} onValueChange={(v) => setRange({ ...range, from: v })} />
+        <DatePicker className="w-40" value={range.to} onValueChange={(v) => setRange({ ...range, to: v })} />
       </div>
       <Card className="overflow-x-auto p-4">
         {isLoading ? (

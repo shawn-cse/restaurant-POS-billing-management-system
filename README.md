@@ -1,6 +1,6 @@
 # Urban Bite — Restaurant POS & Management System
 
-Urban Bite is a web-based restaurant POS, billing, and management system. Cashiers and servers manage tables, dine-in/takeaway orders, and payments; kitchen staff track tickets on the Kitchen Display System (KDS); guests order via QR tables or self-service kiosks; and owners manage menus, inventory, staff, payroll, and reports.
+Urban Bite is a web-based restaurant POS, billing, and management system. Staff manage tables, orders, payments, and kitchen tickets (KDS); guests order via QR or kiosk; and owners manage menus, inventory, payroll, and reports.
 
 **Tech Stack:** Next.js · React · TypeScript · NestJS · Prisma · SQLite · pnpm
 
@@ -8,45 +8,95 @@ Urban Bite is a web-based restaurant POS, billing, and management system. Cashie
 
 | Role | Portal | Username | Email | Password |
 | :--- | :--- | :--- | :--- | :--- |
-| Owner | Dashboard & POS (`/login`) | `admin` | `admin@gmail.com` | `abc123` |
-
-*(Seeded via `pnpm --filter @urbanbite/backend prisma:seed`, or register a new owner account at `/signup` on first run.)*
+| Owner | Dashboard & POS | `admin` | `admin@gmail.com` | `abc123` |
+| Cashier | POS & Billing | `cashier1` | `cashier1@gmail.com` | `abc123` |
+| Kitchen Staff | Kitchen Display (KDS) | `kitchen1` | `kitchen1@gmail.com` | `abc123` |
+| Waiter | Tables & Orders | `waiter1` | `waiter1@gmail.com` | `abc123` |
 
 ## Prerequisites (Windows)
 
-Install **Node.js 24 LTS** in PowerShell, then reopen your terminal and install **pnpm**:
+Install Node.js 24 LTS (or Node.js 26+) using Windows Package Manager:
 
 ```powershell
 winget install -e --id OpenJS.NodeJS.LTS
 ```
 
+Reopen your terminal and install pnpm globally:
+
 ```powershell
 npm install -g pnpm
+```
+
+Verify the installed Node.js version:
+
+```powershell
 node -v
+```
+
+Verify the installed pnpm version:
+
+```powershell
 pnpm -v
 ```
 
-*(No administrator privileges, Docker, or separate database installation required.)*
+## First Time Project Run
 
-## First Run
-
-Open the project folder in VS Code and run:
+Install all dependencies, build shared types, and generate Prisma Client:
 
 ```powershell
 pnpm install
+```
+
+Start both the backend API server and the frontend development server (automatically creates `apps/backend/.env`, initializes `apps/backend/data/urbanbite.db`, applies migrations, and seeds starter accounts and menu):
+
+```powershell
 pnpm dev
 ```
 
-- Automatically creates `apps/backend/.env`, generates Prisma Client, initializes the local SQLite database at `apps/backend/data/urbanbite.db`, and applies migrations.
-- *(Optional)* In another terminal, run `pnpm --filter @urbanbite/backend prisma:seed` to load the demo owner account, tables, menu, and sample orders.
-- Open `http://localhost:3000` (backend API runs on `http://localhost:4001`).
+Open the application in your browser: [http://localhost:3000](http://localhost:3000)
 
-## Reopen or Rebuild
+## Reopen the Project
 
-To reopen or rebuild after changes, stop any running server (`Ctrl + C`) and run (all saved data persists in `apps/backend/data/urbanbite.db`):
+Start the backend API and frontend development servers (existing database records are preserved):
+
+```powershell
+pnpm dev
+```
+
+Open the application in your browser: [http://localhost:3000](http://localhost:3000)
+
+## Rebuild the Project
+
+Stop any running server with `Ctrl + C`, then sync dependencies and database setup:
 
 ```powershell
 pnpm install
+```
+
+Compile the production builds for both the server and client:
+
+```powershell
 pnpm build
+```
+
+Start the servers again after rebuilding:
+
+```powershell
 pnpm dev
+```
+
+Open the application in your browser: [http://localhost:3000](http://localhost:3000)
+
+## Automated Project Runner (Windows)
+
+Run the full setup, build, and startup automatically (installs missing prerequisites, installs dependencies, builds the project, retries once on failure, and starts the servers):
+
+```powershell
+.\run-project.bat
+```
+
+Or run the PowerShell script directly:
+
+```powershell
+.\run-project.ps1
 ```

@@ -80,3 +80,23 @@ execSync('pnpm --filter @urbanbite/backend prisma:deploy', {
   cwd: root,
   stdio: 'inherit',
 });
+
+let hasUsers = true;
+try {
+  execSync(
+    'node -e "const{PrismaClient}=require(\'@prisma/client\');const p=new PrismaClient();p.user.count().then(c=>{process.exit(c===0?10:0)}).catch(()=>process.exit(1)).finally(()=>p.$disconnect())"',
+    { cwd: backendDir, stdio: 'ignore' },
+  );
+} catch (err) {
+  if (err && typeof err === 'object' && err.status === 10) {
+    hasUsers = false;
+  }
+}
+
+if (!hasUsers) {
+  console.log('[urbanbite] Empty database detected — seeding starter accounts and menu...');
+  execSync('pnpm --filter @urbanbite/backend prisma:seed', {
+    cwd: root,
+    stdio: 'inherit',
+  });
+}

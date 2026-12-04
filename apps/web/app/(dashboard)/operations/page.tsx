@@ -4,6 +4,7 @@ import { useState } from "react";
 import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useBranch } from "@/hooks/use-branch";
@@ -41,7 +42,7 @@ function EquipmentTab({ branchId }: { branchId: string | null }) {
         <Input placeholder="Equipment name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
         <Input placeholder="Location" value={f.location} onChange={(e) => setF({ ...f, location: e.target.value })} />
         <Input placeholder="Service every (days)" inputMode="numeric" value={f.serviceIntervalDays} onChange={(e) => setF({ ...f, serviceIntervalDays: e.target.value })} />
-        <Input type="date" aria-label="Last serviced" value={f.lastServicedAt} onChange={(e) => setF({ ...f, lastServicedAt: e.target.value })} />
+        <DatePicker aria-label="Last serviced" value={f.lastServicedAt} onValueChange={(v) => setF({ ...f, lastServicedAt: v })} />
         <Button onClick={submit} disabled={createEquipment.isPending}>Add</Button>
       </Card>
       <Card className="flex flex-col divide-y divide-border p-2">

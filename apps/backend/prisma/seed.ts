@@ -129,6 +129,67 @@ async function main() {
     create: { userId: owner.id, branchId: branch.id },
   });
 
+  const demoStaffAccounts: {
+    name: string;
+    username: string;
+    email: string;
+    roleName: string;
+  }[] = [
+    {
+      name: 'Cashier 1',
+      username: 'cashier1',
+      email: 'cashier1@gmail.com',
+      roleName: 'CASHIER',
+    },
+    {
+      name: 'Kitchen 1',
+      username: 'kitchen1',
+      email: 'kitchen1@gmail.com',
+      roleName: 'KITCHEN_STAFF',
+    },
+    {
+      name: 'Waiter 1',
+      username: 'waiter1',
+      email: 'waiter1@gmail.com',
+      roleName: 'WAITER',
+    },
+  ];
+
+  for (const staff of demoStaffAccounts) {
+    const roleId = roleByName.get(staff.roleName);
+    if (!roleId) continue;
+    const user = await prisma.user.upsert({
+      where: {
+        restaurantId_email: {
+          restaurantId: restaurant.id,
+          email: staff.email,
+        },
+      },
+      update: {
+        username: staff.username,
+        email: staff.email,
+        roleId,
+        passwordHash,
+        pinHash: null,
+      },
+      create: {
+        restaurantId: restaurant.id,
+        roleId,
+        name: staff.name,
+        username: staff.username,
+        email: staff.email,
+        passwordHash,
+        pinHash: null,
+      },
+    });
+
+    await prisma.userBranch.upsert({
+      where: { userId_branchId: { userId: user.id, branchId: branch.id } },
+      update: {},
+      create: { userId: user.id, branchId: branch.id },
+    });
+  }
+
   console.log('Seeding floor + tables...');
   const floor = await prisma.floor.upsert({
     where: { id: 'demo-floor' },
@@ -194,7 +255,27 @@ async function main() {
       id: 'demo-cat-drinks',
       branchId: branch.id,
       name: 'Drinks',
+      sortOrder: 4,
+    },
+  });
+  const sides = await prisma.menuCategory.upsert({
+    where: { id: 'demo-cat-sides' },
+    update: {},
+    create: {
+      id: 'demo-cat-sides',
+      branchId: branch.id,
+      name: 'Sides & Breads',
       sortOrder: 2,
+    },
+  });
+  const desserts = await prisma.menuCategory.upsert({
+    where: { id: 'demo-cat-desserts' },
+    update: {},
+    create: {
+      id: 'demo-cat-desserts',
+      branchId: branch.id,
+      name: 'Desserts',
+      sortOrder: 3,
     },
   });
 
@@ -240,6 +321,89 @@ async function main() {
     },
   });
 
+  const spiceGroup = await prisma.modifierGroup.upsert({
+    where: { id: 'demo-mg-spice' },
+    update: {},
+    create: {
+      id: 'demo-mg-spice',
+      branchId: branch.id,
+      name: 'Spice Level',
+      minSelect: 1,
+      maxSelect: 1,
+      isRequired: true,
+      modifiers: {
+        connectOrCreate: [
+          {
+            where: { id: 'demo-mod-mild' },
+            create: { id: 'demo-mod-mild', name: 'Mild', priceAdjustment: 0 },
+          },
+          {
+            where: { id: 'demo-mod-medium' },
+            create: { id: 'demo-mod-medium', name: 'Medium', priceAdjustment: 0, isDefault: true },
+          },
+          {
+            where: { id: 'demo-mod-spicy' },
+            create: { id: 'demo-mod-spicy', name: 'Spicy', priceAdjustment: 0 },
+          },
+        ],
+      },
+    },
+  });
+
+  const portionGroup = await prisma.modifierGroup.upsert({
+    where: { id: 'demo-mg-portion' },
+    update: {},
+    create: {
+      id: 'demo-mg-portion',
+      branchId: branch.id,
+      name: 'Portion Size',
+      minSelect: 1,
+      maxSelect: 1,
+      isRequired: true,
+      modifiers: {
+        connectOrCreate: [
+          {
+            where: { id: 'demo-mod-regular' },
+            create: { id: 'demo-mod-regular', name: 'Regular', priceAdjustment: 0, isDefault: true },
+          },
+          {
+            where: { id: 'demo-mod-large' },
+            create: { id: 'demo-mod-large', name: 'Large', priceAdjustment: 160 },
+          },
+        ],
+      },
+    },
+  });
+
+  const drinkGroup = await prisma.modifierGroup.upsert({
+    where: { id: 'demo-mg-drink' },
+    update: {},
+    create: {
+      id: 'demo-mg-drink',
+      branchId: branch.id,
+      name: 'Ice & Add-ons',
+      minSelect: 0,
+      maxSelect: 2,
+      isRequired: false,
+      modifiers: {
+        connectOrCreate: [
+          {
+            where: { id: 'demo-mod-less-ice' },
+            create: { id: 'demo-mod-less-ice', name: 'Less Ice', priceAdjustment: 0 },
+          },
+          {
+            where: { id: 'demo-mod-no-ice' },
+            create: { id: 'demo-mod-no-ice', name: 'No Ice', priceAdjustment: 0 },
+          },
+          {
+            where: { id: 'demo-mod-mint' },
+            create: { id: 'demo-mod-mint', name: 'Extra Mint', priceAdjustment: 20 },
+          },
+        ],
+      },
+    },
+  });
+
   const demoItems: {
     id: string;
     name: string;
@@ -248,7 +412,7 @@ async function main() {
     price: number;
     taxRatePercent: number;
     isVeg: boolean;
-    modifierGroupId?: string;
+    modifierGroupIds?: string[];
   }[] = [
     {
       id: 'demo-item-paneer-tikka',
@@ -258,6 +422,7 @@ async function main() {
       price: 280,
       taxRatePercent: 5,
       isVeg: true,
+      modifierGroupIds: [spiceGroup.id],
     },
     {
       id: 'demo-item-chicken-65',
@@ -267,6 +432,25 @@ async function main() {
       price: 320,
       taxRatePercent: 5,
       isVeg: false,
+      modifierGroupIds: [spiceGroup.id],
+    },
+    {
+      id: 'demo-item-spring-rolls',
+      name: 'Crispy Spring Rolls',
+      categoryId: starters.id,
+      stationId: mainKitchen.id,
+      price: 210,
+      taxRatePercent: 5,
+      isVeg: true,
+    },
+    {
+      id: 'demo-item-calamari',
+      name: 'Crispy Calamari',
+      categoryId: starters.id,
+      stationId: mainKitchen.id,
+      price: 360,
+      taxRatePercent: 10,
+      isVeg: false,
     },
     {
       id: 'demo-item-margherita',
@@ -274,9 +458,19 @@ async function main() {
       categoryId: mains.id,
       stationId: mainKitchen.id,
       price: 420,
-      taxRatePercent: 5,
+      taxRatePercent: 10,
       isVeg: true,
-      modifierGroupId: crustGroup.id,
+      modifierGroupIds: [crustGroup.id],
+    },
+    {
+      id: 'demo-item-pepperoni-pizza',
+      name: 'Pepperoni Pizza',
+      categoryId: mains.id,
+      stationId: mainKitchen.id,
+      price: 520,
+      taxRatePercent: 10,
+      isVeg: false,
+      modifierGroupIds: [crustGroup.id],
     },
     {
       id: 'demo-item-butter-chicken',
@@ -284,8 +478,83 @@ async function main() {
       categoryId: mains.id,
       stationId: mainKitchen.id,
       price: 480,
-      taxRatePercent: 5,
+      taxRatePercent: 10,
       isVeg: false,
+      modifierGroupIds: [portionGroup.id, spiceGroup.id],
+    },
+    {
+      id: 'demo-item-chicken-biryani',
+      name: 'Chicken Biryani',
+      categoryId: mains.id,
+      stationId: mainKitchen.id,
+      price: 390,
+      taxRatePercent: 10,
+      isVeg: false,
+      modifierGroupIds: [portionGroup.id, spiceGroup.id],
+    },
+    {
+      id: 'demo-item-paneer-masala',
+      name: 'Paneer Butter Masala',
+      categoryId: mains.id,
+      stationId: mainKitchen.id,
+      price: 360,
+      taxRatePercent: 10,
+      isVeg: true,
+      modifierGroupIds: [spiceGroup.id],
+    },
+    {
+      id: 'demo-item-grilled-salmon',
+      name: 'Grilled Salmon',
+      categoryId: mains.id,
+      stationId: mainKitchen.id,
+      price: 750,
+      taxRatePercent: 15,
+      isVeg: false,
+    },
+    {
+      id: 'demo-item-garlic-naan',
+      name: 'Garlic Naan',
+      categoryId: sides.id,
+      stationId: mainKitchen.id,
+      price: 85,
+      taxRatePercent: 5,
+      isVeg: true,
+    },
+    {
+      id: 'demo-item-butter-roti',
+      name: 'Butter Roti',
+      categoryId: sides.id,
+      stationId: mainKitchen.id,
+      price: 55,
+      taxRatePercent: 5,
+      isVeg: true,
+    },
+    {
+      id: 'demo-item-french-fries',
+      name: 'French Fries',
+      categoryId: sides.id,
+      stationId: mainKitchen.id,
+      price: 160,
+      taxRatePercent: 5,
+      isVeg: true,
+    },
+    {
+      id: 'demo-item-lava-cake',
+      name: 'Chocolate Lava Cake',
+      categoryId: desserts.id,
+      stationId: mainKitchen.id,
+      price: 260,
+      taxRatePercent: 15,
+      isVeg: true,
+    },
+    {
+      id: 'demo-item-gulab-jamun',
+      name: 'Gulab Jamun (2 pcs)',
+      categoryId: desserts.id,
+      stationId: mainKitchen.id,
+      price: 140,
+      taxRatePercent: 5,
+      isVeg: true,
     },
     {
       id: 'demo-item-mojito',
@@ -293,8 +562,9 @@ async function main() {
       categoryId: drinks.id,
       stationId: bar.id,
       price: 220,
-      taxRatePercent: 18,
+      taxRatePercent: 15,
       isVeg: true,
+      modifierGroupIds: [drinkGroup.id],
     },
     {
       id: 'demo-item-cola',
@@ -302,8 +572,28 @@ async function main() {
       categoryId: drinks.id,
       stationId: bar.id,
       price: 90,
-      taxRatePercent: 18,
+      taxRatePercent: 15,
       isVeg: true,
+      modifierGroupIds: [drinkGroup.id],
+    },
+    {
+      id: 'demo-item-mango-lassi',
+      name: 'Mango Lassi',
+      categoryId: drinks.id,
+      stationId: bar.id,
+      price: 180,
+      taxRatePercent: 10,
+      isVeg: true,
+    },
+    {
+      id: 'demo-item-iced-americano',
+      name: 'Iced Americano',
+      categoryId: drinks.id,
+      stationId: bar.id,
+      price: 190,
+      taxRatePercent: 15,
+      isVeg: true,
+      modifierGroupIds: [drinkGroup.id],
     },
   ];
 
@@ -320,10 +610,12 @@ async function main() {
         price: item.price,
         taxRatePercent: item.taxRatePercent,
         isVeg: item.isVeg,
-        ...(item.modifierGroupId
+        ...(item.modifierGroupIds?.length
           ? {
               modifierGroups: {
-                create: [{ modifierGroupId: item.modifierGroupId }],
+                create: item.modifierGroupIds.map((modifierGroupId) => ({
+                  modifierGroupId,
+                })),
               },
             }
           : {}),

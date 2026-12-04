@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, ApiError } from "@/lib/api";
@@ -324,7 +325,7 @@ export function BalanceSheetTab({ branchId }: { branchId: string | null }) {
   });
   return (
     <div className="flex flex-col gap-4">
-      <Input type="date" className="w-44" value={asOf} onChange={(e) => setAsOf(e.target.value)} aria-label="Balance sheet as of" />
+      <DatePicker className="w-44" value={asOf} onValueChange={setAsOf} aria-label="Balance sheet as of" />
       {isLoading || !data ? (
         <Skeleton className="h-48" />
       ) : (

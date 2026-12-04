@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Skeleton } from "@/components/ui/skeleton";
 import { hasPermission, useCurrentUser } from "@/hooks/use-auth";
 import { useAttendance, useClock, useMyShift } from "@/hooks/use-attendance";
@@ -39,8 +40,8 @@ function LeaveRequestCard({ branchId }: { branchId: string | null }) {
           <option value="UNPAID">Unpaid</option>
           <option value="OTHER">Other</option>
         </select>
-        <input type="date" value={f.startDate} onChange={(e) => setF({ ...f, startDate: e.target.value })} className="rounded-lg border border-border bg-background px-2 py-1.5 text-sm" />
-        <input type="date" value={f.endDate} onChange={(e) => setF({ ...f, endDate: e.target.value })} className="rounded-lg border border-border bg-background px-2 py-1.5 text-sm" />
+        <DatePicker value={f.startDate} onValueChange={(v) => setF({ ...f, startDate: v })} className="w-40" />
+        <DatePicker value={f.endDate} onValueChange={(v) => setF({ ...f, endDate: v })} className="w-40" />
         <input placeholder="Reason (optional)" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} className="min-w-40 flex-1 rounded-lg border border-border bg-background px-2 py-1.5 text-sm" />
         <Button
           size="sm"
@@ -114,12 +115,11 @@ export default function AttendancePage() {
 
       {canManage && (
         <>
-          <input
-            type="date"
+          <DatePicker
             value={date}
-            onChange={(e) => setDate(e.target.value)}
+            onValueChange={setDate}
             aria-label="Date"
-            className="w-fit rounded-lg border border-border bg-background px-3 py-1.5 text-sm"
+            className="w-40"
           />
           <Card className="flex flex-col divide-y divide-border p-2">
             {isLoading ? (

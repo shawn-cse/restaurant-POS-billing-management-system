@@ -23,7 +23,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useBranch } from "@/hooks/use-branch";
-import { useCreateStaff, useDepartments, useStaffRoles } from "@/hooks/use-staff";
+import { useCreateStaff, useDepartments, useStaff, useStaffRoles } from "@/hooks/use-staff";
 import { ApiError } from "@/lib/api";
 
 export function AddStaffDialog() {
@@ -38,9 +38,18 @@ export function AddStaffDialog() {
   const { branches } = useBranch();
   const [branchIds, setBranchIds] = useState<string[]>([]);
 
+  const { data: staff } = useStaff();
   const { data: roles } = useStaffRoles();
   const { data: departments } = useDepartments();
   const createStaff = useCreateStaff();
+
+  const normalizedUsername = username.trim().toLowerCase();
+  const usernameFormatValid = /^[a-z0-9._-]{2,32}$/.test(normalizedUsername);
+  const usernameConflict = Boolean(
+    normalizedUsername &&
+      staff?.some((member) => (member.username ?? "").toLowerCase() === normalizedUsername),
+  );
+  const usernameValid = usernameFormatValid && !usernameConflict;
 
   const reset = () => {
     setName("");
@@ -59,8 +68,12 @@ export function AddStaffDialog() {
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!username.trim()) {
-      toast.error("Enter a unique username");
+    if (!normalizedUsername || !usernameFormatValid) {
+      toast.error("Username must be 2–32 characters (letters, numbers, ., _, -)");
+      return;
+    }
+    if (usernameConflict) {
+      toast.error("Username is already taken");
       return;
     }
     if (!roleId) {
@@ -116,8 +129,24 @@ export function AddStaffDialog() {
                 value={username}
                 onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/\s+/g, ""))}
                 placeholder="e.g. john"
+                aria-invalid={Boolean(normalizedUsername && !usernameValid)}
                 required
               />
+              {normalizedUsername ? (
+                <p
+                  className={
+                    usernameValid
+                      ? "text-xs text-emerald-600 dark:text-emerald-400"
+                      : "text-xs text-destructive"
+                  }
+                >
+                  {!usernameFormatValid
+                    ? "Use 2–32 characters (a-z, 0-9, ., _, -)"
+                    : usernameConflict
+                      ? "Username is already taken"
+                      : "Username is available"}
+                </p>
+              ) : null}
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="s-email">Email</Label>
@@ -196,7 +225,7 @@ export function AddStaffDialog() {
           </div>
 
           <DialogFooter>
-            <Button type="submit" disabled={createStaff.isPending}>
+            <Button type="submit" disabled={createStaff.isPending || Boolean(normalizedUsername && !usernameValid)}>
               {createStaff.isPending ? "Adding…" : "Add staff"}
             </Button>
           </DialogFooter>

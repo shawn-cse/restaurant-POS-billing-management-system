@@ -4,6 +4,7 @@ import type { IngredientUnit } from "@urbanbite/types";
 import { useMemo, useRef, useState } from "react";
 import { selectClass } from "@/components/inventory/production-entry-dialog";
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -161,8 +162,8 @@ export function ManufacturingBatchDialog({ branchId, open, onOpenChange }: { bra
               </div>
               <div className="flex flex-col gap-1.5"><Label htmlFor="m-when">Production date and time</Label><Input id="m-when" className="h-11" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} /></div>
               <div className="grid grid-cols-2 gap-3">
-                <div className="flex flex-col gap-1.5"><Label htmlFor="m-made">Made on (optional)</Label><Input id="m-made" className="h-11" type="date" value={madeOn} onChange={(e) => setMadeOn(e.target.value)} /></div>
-                <div className="flex flex-col gap-1.5"><Label htmlFor="m-exp">Use by (optional)</Label><Input id="m-exp" className="h-11" type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} /></div>
+                <div className="flex flex-col gap-1.5"><Label htmlFor="m-made">Made on (optional)</Label><DatePicker id="m-made" className="h-11" value={madeOn} onValueChange={setMadeOn} /></div>
+                <div className="flex flex-col gap-1.5"><Label htmlFor="m-exp">Use by (optional)</Label><DatePicker id="m-exp" className="h-11" value={expiry} onValueChange={setExpiry} /></div>
               </div>
               <div className="flex flex-col gap-1.5"><Label htmlFor="m-ref">Batch number (optional)</Label><Input id="m-ref" className="h-11" value={batchRef} onChange={(e) => setBatchRef(e.target.value)} /><p className="text-xs text-muted-foreground">The voucher number (PR-…) is given automatically when you post.</p></div>
             </div>

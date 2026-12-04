@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useBranch } from "@/hooks/use-branch";
@@ -23,8 +23,8 @@ export default function RatingsPage() {
         <p className="text-sm text-muted-foreground">Left by guests after a paid table order. One rating per order.</p>
       </div>
       <Card className="grid grid-cols-2 gap-3 p-4 sm:max-w-md">
-        <div className="flex flex-col gap-1.5"><Label htmlFor="rt-from">From</Label><Input id="rt-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
-        <div className="flex flex-col gap-1.5"><Label htmlFor="rt-to">To</Label><Input id="rt-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
+        <div className="flex flex-col gap-1.5"><Label htmlFor="rt-from">From</Label><DatePicker id="rt-from" value={from} onValueChange={setFrom} /></div>
+        <div className="flex flex-col gap-1.5"><Label htmlFor="rt-to">To</Label><DatePicker id="rt-to" value={to} onValueChange={setTo} /></div>
       </Card>
       {isLoading ? <Skeleton className="h-40 rounded-xl" /> : isError ? (
         <Card className="p-6 text-sm text-destructive">You do not have permission to view ratings, or they could not be loaded.</Card>

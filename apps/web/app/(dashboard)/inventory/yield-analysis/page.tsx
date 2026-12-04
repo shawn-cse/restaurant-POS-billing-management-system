@@ -4,7 +4,7 @@ import { useState } from "react";
 import { InventoryTabs } from "@/components/inventory/inventory-tabs";
 import { selectClass } from "@/components/inventory/production-entry-dialog";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { useBranch } from "@/hooks/use-branch";
 import { analysisCsvUrl, useAnalysis } from "@/hooks/use-manufacturing";
@@ -31,8 +31,8 @@ export default function YieldAnalysisPage() {
       </div>
       <InventoryTabs />
       <Card className="grid grid-cols-2 gap-3 p-3 sm:grid-cols-4">
-        <div className="flex flex-col gap-1.5"><Label htmlFor="y-from">From</Label><Input id="y-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
-        <div className="flex flex-col gap-1.5"><Label htmlFor="y-to">To</Label><Input id="y-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
+        <div className="flex flex-col gap-1.5"><Label htmlFor="y-from">From</Label><DatePicker id="y-from" value={from} onValueChange={setFrom} /></div>
+        <div className="flex flex-col gap-1.5"><Label htmlFor="y-to">To</Label><DatePicker id="y-to" value={to} onValueChange={setTo} /></div>
         <div className="flex flex-col gap-1.5"><Label htmlFor="y-prod">Product</Label><select id="y-prod" className={selectClass} value={productId} onChange={(e) => setProductId(e.target.value)}><option value="">All products</option>{(items ?? []).filter((i) => i.kind === "PREPARED").map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</select></div>
         <div className="flex items-end"><a className="inline-flex h-8 items-center rounded-lg border border-border px-3 text-sm hover:bg-muted" href={analysisCsvUrl(branchId, filters)}>Export CSV</a></div>
       </Card>

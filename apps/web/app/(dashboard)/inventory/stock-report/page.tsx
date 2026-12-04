@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { InventoryTabs } from "@/components/inventory/inventory-tabs";
 import { selectClass } from "@/components/inventory/production-entry-dialog";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -43,8 +43,8 @@ export default function StockReportPage() {
       </div>
       <InventoryTabs />
       <Card className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3 lg:grid-cols-6">
-        <div className="flex flex-col gap-1.5"><Label htmlFor="s-from">From</Label><Input id="s-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
-        <div className="flex flex-col gap-1.5"><Label htmlFor="s-to">To</Label><Input id="s-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
+        <div className="flex flex-col gap-1.5"><Label htmlFor="s-from">From</Label><DatePicker id="s-from" value={from} onValueChange={setFrom} /></div>
+        <div className="flex flex-col gap-1.5"><Label htmlFor="s-to">To</Label><DatePicker id="s-to" value={to} onValueChange={setTo} /></div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="s-item">Item</Label>
           <select id="s-item" className={selectClass} value={ingredientId} onChange={(e) => setIngredientId(e.target.value)}>

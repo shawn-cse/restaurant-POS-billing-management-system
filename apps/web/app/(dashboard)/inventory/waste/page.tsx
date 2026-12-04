@@ -7,6 +7,7 @@ import { selectClass } from "@/components/inventory/production-entry-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -58,8 +59,8 @@ export default function WastePage() {
       <InventoryTabs />
 
       <Card className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3 lg:grid-cols-7">
-        <div className="flex flex-col gap-1.5"><Label htmlFor="w-from">From</Label><Input id="w-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
-        <div className="flex flex-col gap-1.5"><Label htmlFor="w-to">To</Label><Input id="w-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
+        <div className="flex flex-col gap-1.5"><Label htmlFor="w-from">From</Label><DatePicker id="w-from" value={from} onValueChange={setFrom} /></div>
+        <div className="flex flex-col gap-1.5"><Label htmlFor="w-to">To</Label><DatePicker id="w-to" value={to} onValueChange={setTo} /></div>
         <div className="flex flex-col gap-1.5"><Label htmlFor="w-i">Item</Label>
           <select id="w-i" className={selectClass} value={ingredientId} onChange={(e) => setIngredientId(e.target.value)}><option value="">All</option>{(items ?? []).map((i) => (<option key={i.id} value={i.id}>{i.name}</option>))}</select></div>
         <div className="flex flex-col gap-1.5"><Label htmlFor="w-r">Reason</Label>

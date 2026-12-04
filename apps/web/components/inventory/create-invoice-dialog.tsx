@@ -11,6 +11,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -150,11 +151,11 @@ export function CreateInvoiceDialog({ branchId }: { branchId: string | null }) {
           <div className="grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-2">
               <Label htmlFor="inv-date">Invoice date</Label>
-              <Input id="inv-date" type="date" value={invoiceDate} onChange={(e) => setInvoiceDate(e.target.value)} />
+              <DatePicker id="inv-date" value={invoiceDate} onValueChange={setInvoiceDate} />
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="inv-due">Due date</Label>
-              <Input id="inv-due" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+              <DatePicker id="inv-due" value={dueDate} onValueChange={setDueDate} />
             </div>
           </div>
 

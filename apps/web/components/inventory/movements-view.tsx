@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -85,8 +86,8 @@ export function MovementsView() {
           <SearchSelect id="j-place" value={locationId} onChange={setLocationId} placeholder="All places"
             options={[{ value: "", label: "All places" }, ...(places ?? []).map((p) => ({ value: p.id, label: p.name }))]} />
         </div>
-        <div className="flex flex-col gap-1.5"><Label htmlFor="j-from">From</Label><Input id="j-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
-        <div className="flex flex-col gap-1.5"><Label htmlFor="j-to">To</Label><Input id="j-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
+        <div className="flex flex-col gap-1.5"><Label htmlFor="j-from">From</Label><DatePicker id="j-from" value={from} onValueChange={setFrom} /></div>
+        <div className="flex flex-col gap-1.5"><Label htmlFor="j-to">To</Label><DatePicker id="j-to" value={to} onValueChange={setTo} /></div>
         <div className="flex items-end"><a className="inline-flex h-8 items-center rounded-lg border border-border px-3 text-sm hover:bg-muted" href={csvUrl("journal/export.csv", branchId, filters)}>Export CSV</a></div>
       </Card>
 
@@ -135,7 +136,7 @@ export function MovementsView() {
             </div>
             <Input aria-label={mode === "receive" ? "Supplier or invoice reference" : "Reason"} placeholder={mode === "receive" ? "Supplier / invoice reference (optional)" : "Reason (required)"} value={text} onChange={(e) => setText(e.target.value)} />
             {mode === "receive" && (
-              <label className="flex flex-col gap-1.5 text-sm">Use by / expiry date (optional)<Input type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} /></label>
+              <label className="flex flex-col gap-1.5 text-sm">Use by / expiry date (optional)<DatePicker value={expiry} onValueChange={setExpiry} /></label>
             )}
             {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
           </div>

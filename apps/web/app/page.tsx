@@ -123,7 +123,7 @@ export default function HomePage() {
                 enterKeyHint="go"
                 title="Enter your password"
                 className="h-10 transition-colors focus-visible:ring-2 focus-visible:ring-primary"
-                placeholder="••••••••"
+                placeholder="Password"
                 {...register("password")}
               />
               {errors.password && (

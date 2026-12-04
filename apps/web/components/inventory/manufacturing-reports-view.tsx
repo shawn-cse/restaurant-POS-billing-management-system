@@ -5,6 +5,7 @@ import { InventoryTabs } from "@/components/inventory/inventory-tabs";
 import { selectClass } from "@/components/inventory/production-entry-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -61,8 +62,8 @@ export function ManufacturingReportsView({ embedded = false }: { embedded?: bool
       )}
       {s && !s.enabled && <Card className="p-4 text-sm text-muted-foreground">Manufacturing is switched off. Past batches are kept and still shown here; turn it on under Inventory &gt; Stock journal &gt; Entries to record new costed batches.</Card>}
       <Card className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3 lg:grid-cols-6">
-        <div className="flex flex-col gap-1.5"><Label htmlFor="r-from">From</Label><Input id="r-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
-        <div className="flex flex-col gap-1.5"><Label htmlFor="r-to">To</Label><Input id="r-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
+        <div className="flex flex-col gap-1.5"><Label htmlFor="r-from">From</Label><DatePicker id="r-from" value={from} onValueChange={setFrom} /></div>
+        <div className="flex flex-col gap-1.5"><Label htmlFor="r-to">To</Label><DatePicker id="r-to" value={to} onValueChange={setTo} /></div>
         <div className="flex flex-col gap-1.5"><Label htmlFor="r-item">Finished item</Label><select id="r-item" className={selectClass} value={itemId} onChange={(e) => setItemId(e.target.value)}><option value="">All</option>{(items ?? []).filter((i) => i.kind === "PREPARED").map((i) => (<option key={i.id} value={i.id}>{i.name}</option>))}</select></div>
         <div className="flex flex-col gap-1.5"><Label htmlFor="r-st">Status</Label><select id="r-st" className={selectClass} value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All</option><option value="POSTED">Posted</option><option value="DRAFT">Draft</option><option value="VOIDED">Reversed</option></select></div>
         <div className="col-span-2 flex flex-col gap-1.5 sm:col-span-1"><Label htmlFor="r-search">Search</Label><Input id="r-search" className="h-9" type="search" placeholder="Batch, item or batch ref" value={search} onChange={(e) => setSearch(e.target.value)} /></div>

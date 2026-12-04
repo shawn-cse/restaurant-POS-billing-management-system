@@ -9,6 +9,7 @@ import { ProductionEntryDialog } from "@/components/inventory/production-entry-d
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -103,8 +104,8 @@ export function ProductionView({ embedded = false }: { embedded?: boolean }) {
       )}
 
       <Card className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3 lg:grid-cols-6">
-        <div className="flex flex-col gap-1.5"><Label htmlFor="f-from">From</Label><Input id="f-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
-        <div className="flex flex-col gap-1.5"><Label htmlFor="f-to">To</Label><Input id="f-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
+        <div className="flex flex-col gap-1.5"><Label htmlFor="f-from">From</Label><DatePicker id="f-from" value={from} onValueChange={setFrom} /></div>
+        <div className="flex flex-col gap-1.5"><Label htmlFor="f-to">To</Label><DatePicker id="f-to" value={to} onValueChange={setTo} /></div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="f-prod">Product</Label>
           <SearchSelect id="f-prod" value={productId} onChange={setProductId} placeholder="All"

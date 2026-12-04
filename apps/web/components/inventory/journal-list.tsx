@@ -7,6 +7,7 @@ import { WASTE_REASONS } from "@/components/inventory/log-waste-dialog";
 import { ProductionEntryDialog } from "@/components/inventory/production-entry-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -124,8 +125,8 @@ export function JournalList({ branchId, onNew, onEdit, notice }: { branchId: str
           <a href={csvUrl("journal/entries.csv", branchId, filters)} download className="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-lg border border-border px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">Export CSV</a>
         </div>
         <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
-          <div className="flex flex-col gap-1"><Label htmlFor="sj-from" className="text-xs text-muted-foreground">From</Label><Input id="sj-from" type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} className="h-9" /></div>
-          <div className="flex flex-col gap-1"><Label htmlFor="sj-to" className="text-xs text-muted-foreground">To</Label><Input id="sj-to" type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} className="h-9" /></div>
+          <div className="flex flex-col gap-1"><Label htmlFor="sj-from" className="text-xs text-muted-foreground">From</Label><DatePicker id="sj-from" value={from} max={to || undefined} onValueChange={setFrom} className="h-9" /></div>
+          <div className="flex flex-col gap-1"><Label htmlFor="sj-to" className="text-xs text-muted-foreground">To</Label><DatePicker id="sj-to" value={to} min={from || undefined} onValueChange={setTo} className="h-9" /></div>
           <div className="flex flex-col gap-1"><Label htmlFor="sj-type" className="text-xs text-muted-foreground">Type</Label>
             <SearchSelect id="sj-type" value={type} onChange={(v) => setType(v as JournalKind | "")} placeholder="All types" options={[{ value: "", label: "All types" }, ...kinds.map((k) => ({ value: k, label: KIND_LABEL[k] }))]} /></div>
           <div className="flex flex-col gap-1"><Label htmlFor="sj-status" className="text-xs text-muted-foreground">Status</Label>

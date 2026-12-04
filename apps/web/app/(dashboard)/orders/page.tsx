@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { ScanOrderInput } from "@/components/orders/scan-order-input";
 import { DeleteOrdersDialog } from "@/components/orders/delete-orders-dialog";
-import { ChannelBadge, TypeBadge } from "@/components/orders/channel-badges";
+import { TypeBadge } from "@/components/orders/channel-badges";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -17,7 +17,6 @@ import {
   useManagedOrders,
   useReleaseOrder,
   type ManagedOrder,
-  type OrderChannel,
   type OrderTab,
 } from "@/hooks/use-orders";
 import { formatCurrency } from "@/lib/format";
@@ -30,12 +29,9 @@ const TABS: { key: OrderTab; label: string }[] = [
   { key: "history", label: "History" },
 ];
 
-// One chip = one filter. Online/Offline filter by channel, the rest by how
-// the order is fulfilled.
-const FILTERS: { key: string; label: string; channel?: OrderChannel; type?: string }[] = [
+// One chip = one filter by how the order is fulfilled.
+const FILTERS: { key: string; label: string; type?: string }[] = [
   { key: "all", label: "All" },
-  { key: "online", label: "Online", channel: "ONLINE" },
-  { key: "offline", label: "Offline", channel: "STAFF" },
   { key: "takeaway", label: "Takeaway", type: "TAKEAWAY" },
   { key: "dinein", label: "Dine-in", type: "DINE_IN" },
 ];
@@ -70,7 +66,7 @@ function OrdersView() {
     return FILTERS.some((x) => x.key === f) ? (f as string) : "all";
   });
   const filter = FILTERS.find((f) => f.key === filterKey) ?? FILTERS[0];
-  const { data: orders, isLoading } = useManagedOrders(branchId, tab, filter.channel, filter.type);
+  const { data: orders, isLoading } = useManagedOrders(branchId, tab, undefined, filter.type);
   const { data: pendingOrders } = useManagedOrders(branchId, "pending");
   const pendingCount = pendingOrders?.length ?? 0;
 
@@ -100,7 +96,7 @@ function OrdersView() {
       <div>
         <h1 className="text-[32px] font-semibold tracking-tight text-foreground">Orders</h1>
         <p className="text-sm text-muted-foreground">
-          Accept new online orders and manage everything in progress
+          Manage active orders and order history
         </p>
       </div>
 
@@ -165,7 +161,7 @@ function OrdersView() {
               {tab === "pending" ? "No orders waiting for you" : "No orders here"}
             </p>
             <p className="text-sm text-muted-foreground">
-              New online orders appear here with a sound alert.
+              New orders will appear here.
             </p>
           </div>
         )}
@@ -261,7 +257,6 @@ function OrderRow({
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm font-semibold text-foreground">#{order.orderNumber}</span>
           <span className="text-sm text-foreground">{name}</span>
-          <ChannelBadge channel={order.channel} />
           <TypeBadge type={order.type} />
           {order.acceptance === "PENDING" && (
             <Badge className="font-normal">Needs action</Badge>

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusNote, useStatusNote } from "@/components/ui/status-note";
@@ -45,8 +46,8 @@ function RangePicker({
 }) {
   return (
     <div className="flex gap-2">
-      <Input type="date" className="w-40" value={range.from} onChange={(e) => onChange({ ...range, from: e.target.value })} />
-      <Input type="date" className="w-40" value={range.to} onChange={(e) => onChange({ ...range, to: e.target.value })} />
+      <DatePicker className="w-40" value={range.from} onValueChange={(v) => onChange({ ...range, from: v })} />
+      <DatePicker className="w-40" value={range.to} onValueChange={(v) => onChange({ ...range, to: v })} />
     </div>
   );
 }
@@ -86,7 +87,7 @@ function Expenses({ branchId }: { branchId: string | null }) {
   return (
     <div className="flex flex-col gap-4">
       <Card className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5">
-        <Input type="date" value={f.spentOn} onChange={(e) => setF({ ...f, spentOn: e.target.value })} />
+        <DatePicker value={f.spentOn} onValueChange={(v) => setF({ ...f, spentOn: v })} />
         <Input placeholder="Category (Rent, Supplies…)" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} />
         <Input placeholder="Amount" inputMode="decimal" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} />
         <Input placeholder="Note" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
@@ -148,7 +149,7 @@ function CashClose({ branchId }: { branchId: string | null }) {
     <div className="flex flex-col gap-4">
       <Card className="flex flex-col gap-3 p-4">
         <div className="flex flex-wrap gap-3">
-          <Input type="date" className="w-40" value={date} onChange={(e) => setDate(e.target.value)} />
+          <DatePicker className="w-40" value={date} onValueChange={setDate} />
           <Input className="w-40" inputMode="decimal" placeholder="Opening float" value={floor} onChange={(e) => setFloor(e.target.value)} />
         </div>
         {preview && (

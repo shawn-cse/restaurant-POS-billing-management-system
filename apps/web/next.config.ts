@@ -22,6 +22,7 @@ const SECURITY_HEADERS = [
 ];
 
 const nextConfig: NextConfig = {
+  devIndicators: false,
   output: "standalone",
   images: {
     // The backend's upload folder (proxied through /api) plus the app's own

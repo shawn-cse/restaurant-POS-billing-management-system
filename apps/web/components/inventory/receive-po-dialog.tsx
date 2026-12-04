@@ -11,6 +11,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useCreateGoodsReceipt, type PurchaseOrderDetail } from "@/hooks/use-inventory";
@@ -125,10 +126,9 @@ export function ReceivePoDialog({ branchId, po }: { branchId: string | null; po:
                   </div>
                   <div className="flex flex-col gap-1">
                     <Label className="text-xs">Expiry (optional)</Label>
-                    <Input
-                      type="date"
+                    <DatePicker
                       value={row.expiryDate}
-                      onChange={(e) => updateRow(index, { expiryDate: e.target.value })}
+                      onValueChange={(v) => updateRow(index, { expiryDate: v })}
                     />
                   </div>
                 </div>

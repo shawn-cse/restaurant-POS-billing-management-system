@@ -5,6 +5,7 @@ import { useMemo, useRef, useState } from "react";
 import { ItemCombobox } from "@/components/inventory/item-combobox";
 import { SearchSelect } from "@/components/ui/search-select";
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -204,8 +205,8 @@ export function StockJournalVoucher({ branchId, open, onOpenChange, productId, c
                     options={[{ value: "", label: "Not stated" }, ...activePlaces.map((p) => ({ value: p.name, label: p.name }))]} />
                 </div>
                 <div className="flex flex-col gap-1.5"><Label htmlFor="v-shift">Shift</Label><SearchSelect id="v-shift" value={shift} onChange={setShift} placeholder="None" options={[{ value: "", label: "None" }, ...SHIFTS.map((s) => ({ value: s, label: s }))]} /></div>
-                <div className="flex flex-col gap-1.5"><Label htmlFor="v-made">Made on</Label><Input id="v-made" type="date" value={madeOn} onChange={(e) => setMadeOn(e.target.value)} /></div>
-                <div className="flex flex-col gap-1.5"><Label htmlFor="v-exp">Use by</Label><Input id="v-exp" type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} /></div>
+                <div className="flex flex-col gap-1.5"><Label htmlFor="v-made">Made on</Label><DatePicker id="v-made" value={madeOn} onValueChange={setMadeOn} /></div>
+                <div className="flex flex-col gap-1.5"><Label htmlFor="v-exp">Use by</Label><DatePicker id="v-exp" value={expiry} onValueChange={setExpiry} /></div>
               </section>
 
               <div className="grid gap-4 lg:grid-cols-2">
