@@ -12,7 +12,7 @@
 param(
     [switch]$SkipInstall,
     [switch]$SkipBuild,
-    [switch]$OpenBrowser,
+    [switch]$NoBrowser,
     [switch]$DryRun
 )
 
@@ -113,16 +113,23 @@ function Test-CommandExists {
     return $null -ne (Get-Command $Name -ErrorAction SilentlyContinue)
 }
 
-function Get-NodeMajorVersion {
+function Get-NodeVersion {
     if (-not (Test-CommandExists 'node')) { return $null }
     try {
         $raw = (& node -v 2>$null).Trim()
-        if ($raw -match '^v?(\d+)\.') {
-            return [int]$Matches[1]
+        if ($raw -match '^v?(\d+\.\d+\.\d+)') {
+            return [version]$Matches[1]
         }
     }
     catch {}
     return $null
+}
+
+function Test-NodeVersionSupported {
+    param([version]$Version)
+    if ($null -eq $Version) { return $false }
+    # Matches package.json engines.node: "^24.15.0 || >=26.0.0"
+    return (($Version.Major -eq 24 -and $Version -ge [version]'24.15.0') -or ($Version.Major -ge 26))
 }
 
 function Read-ProjectConfig {
@@ -142,7 +149,10 @@ function Read-ProjectConfig {
                 $backendPort = [int]$Matches[1]
             }
             elseif ($line -match '^\s*CORS_ORIGIN\s*=\s*"?([^"\r\n]+)"?') {
-                $frontendUrl = $Matches[1].Trim()
+                $firstOrigin = ($Matches[1] -split ',')[0].Trim()
+                if (-not [string]::IsNullOrWhiteSpace($firstOrigin)) {
+                    $frontendUrl = $firstOrigin
+                }
             }
         }
     }
@@ -168,13 +178,13 @@ function Ensure-Prerequisites {
 
     Write-Step "Checking Prerequisites (Node.js & pnpm)"
 
-    $nodeMajor = Get-NodeMajorVersion
-    if ($null -eq $nodeMajor -or $nodeMajor -lt 22) {
-        if ($null -eq $nodeMajor) {
+    $nodeVersionObj = Get-NodeVersion
+    if (-not (Test-NodeVersionSupported -Version $nodeVersionObj)) {
+        if ($null -eq $nodeVersionObj) {
             Write-Warn "Node.js is not installed. Installing Node.js LTS via winget..."
         }
         else {
-            Write-Warn "Node.js v$nodeMajor detected (project expects $($Config.EnginesNode)). Installing/updating Node.js LTS via winget..."
+            Write-Warn "Node.js v$nodeVersionObj detected (project expects $($Config.EnginesNode)). Installing/updating Node.js LTS via winget..."
         }
 
         if (-not (Test-CommandExists 'winget')) {
@@ -188,8 +198,8 @@ function Ensure-Prerequisites {
         }
 
         Refresh-SessionPath
-        $nodeMajor = Get-NodeMajorVersion
-        if ($null -eq $nodeMajor) {
+        $nodeVersionObj = Get-NodeVersion
+        if ($null -eq $nodeVersionObj) {
             throw "Node.js installation completed, but 'node' is still not on PATH. Please reopen your terminal and run this script again."
         }
     }
@@ -300,34 +310,62 @@ try {
         exit 0
     }
 
-    if ($OpenBrowser) {
-        Start-Job -ScriptBlock {
-            param($url)
-            Start-Sleep -Seconds 5
-            Start-Process $url
-        } -ArgumentList $config.FrontendUrl | Out-Null
+    $browserJob = $null
+    if (-not $NoBrowser) {
+        Write-Info "Browser will open automatically at $($config.FrontendUrl) once the frontend is ready."
+        $browserJob = Start-Job -ScriptBlock {
+            param($url, $port)
+            $deadline = (Get-Date).AddSeconds(120)
+            $ready = $false
+            while ((Get-Date) -lt $deadline) {
+                try {
+                    $client = New-Object System.Net.Sockets.TcpClient
+                    $async = $client.BeginConnect('127.0.0.1', $port, $null, $null)
+                    if ($async.AsyncWaitHandle.WaitOne(500, $false) -and $client.Connected) {
+                        $client.EndConnect($async)
+                        $client.Close()
+                        $ready = $true
+                        break
+                    }
+                    $client.Close()
+                }
+                catch {}
+                Start-Sleep -Seconds 1
+            }
+            if ($ready) {
+                Start-Process $url
+            }
+        } -ArgumentList $config.FrontendUrl, $config.FrontendPort
     }
 
     # Retry dev startup once only if it fails immediately (e.g., < 15 seconds)
-    $devAttempt = 0
-    while ($devAttempt -lt 2) {
-        $devAttempt++
-        $global:LASTEXITCODE = 0
-        $startedAt = Get-Date
-        & pnpm dev
-        $exitCode = $LASTEXITCODE
-        $elapsed = (Get-Date) - $startedAt
+    try {
+        $devAttempt = 0
+        while ($devAttempt -lt 2) {
+            $devAttempt++
+            $global:LASTEXITCODE = 0
+            $startedAt = Get-Date
+            & pnpm dev
+            $exitCode = $LASTEXITCODE
+            $elapsed = (Get-Date) - $startedAt
 
-        if ($exitCode -eq 0 -or $elapsed.TotalSeconds -ge 15) {
-            break
-        }
+            if ($exitCode -eq 0) {
+                break
+            }
 
-        if ($devAttempt -lt 2) {
-            Write-Warn "Development server exited early with code $exitCode. Retrying once in 2 seconds..."
-            Start-Sleep -Seconds 2
+            if ($devAttempt -lt 2 -and $elapsed.TotalSeconds -lt 15) {
+                Write-Warn "Development server exited early with code $exitCode. Retrying once in 2 seconds..."
+                Start-Sleep -Seconds 2
+            }
+            else {
+                throw "pnpm dev exited with code $exitCode."
+            }
         }
-        else {
-            throw "pnpm dev exited with code $exitCode."
+    }
+    finally {
+        if ($null -ne $browserJob) {
+            Stop-Job -Job $browserJob -ErrorAction SilentlyContinue
+            Remove-Job -Job $browserJob -Force -ErrorAction SilentlyContinue
         }
     }
 }

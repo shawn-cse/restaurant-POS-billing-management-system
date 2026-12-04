@@ -19,12 +19,14 @@ if %ERRORLEVEL%==0 (
 )
 
 set "EXIT_CODE=%ERRORLEVEL%"
-if not "%EXIT_CODE%"=="0" (
-    echo.
-    echo [ERROR] Project runner failed with exit code %EXIT_CODE%.
-    pause
-    exit /b %EXIT_CODE%
-)
+if "%EXIT_CODE%"=="0" goto :done
+if "%EXIT_CODE%"=="-1073741510" goto :done
 
+echo.
+echo [ERROR] Project runner failed with exit code %EXIT_CODE%.
+pause
+exit /b %EXIT_CODE%
+
+:done
 endlocal
 exit /b 0
