@@ -3,6 +3,8 @@
   "nav.pos": "Point de vente",
   "nav.tables": "Tables",
   "nav.orders": "Commandes",
+  "nav.onlineOrders": "Commandes en ligne",
+  "nav.rider": "Livraisons",
   "nav.reservations": "Réservations",
   "nav.menu": "Menu",
   "nav.kds": "Écran de cuisine",

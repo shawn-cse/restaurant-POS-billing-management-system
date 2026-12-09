@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { AlertCircle, Loader2 } from "lucide-react";
+import { AuthRedirectGate } from "@/components/marketing/auth-redirect-gate";
 import { Logo } from "@/components/layout/logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -50,6 +51,7 @@ export default function LoginPage() {
 
   return (
     <main className="relative flex flex-1 items-center justify-center overflow-hidden bg-background px-4">
+      <AuthRedirectGate />
       <div
         aria-hidden
         className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[420px] bg-[radial-gradient(50%_50%_at_50%_0%,color-mix(in_oklch,var(--primary),transparent_90%),transparent)]"
@@ -65,7 +67,7 @@ export default function LoginPage() {
             <Logo size={44} />
           </Link>
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-            UrbanBite
+            Staff sign in
           </h1>
           <p className="text-sm text-muted-foreground">Sign in to manage your restaurant</p>
         </div>
@@ -142,6 +144,9 @@ export default function LoginPage() {
           <Link href="/signup" className="font-medium text-foreground hover:underline">
             Create an account
           </Link>
+        </p>
+        <p className="mt-4 text-center text-sm">
+          <Link href="/" className="font-medium text-primary underline-offset-4 hover:underline">Back to restaurant home</Link>
         </p>
       </motion.div>
     </main>

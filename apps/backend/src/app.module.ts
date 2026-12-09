@@ -53,6 +53,7 @@ import { BackupModule } from './backup/backup.module';
 import { IntegrationsModule } from './integrations/integrations.module';
 import { McpModule } from './mcp/mcp.module';
 import { VerifactuModule } from './modules/verifactu/verifactu.module';
+import { StorefrontModule } from './modules/storefront/storefront.module';
 
 @Module({
   imports: [
@@ -84,6 +85,7 @@ import { VerifactuModule } from './modules/verifactu/verifactu.module';
     ReservationsModule,
     WaitlistModule,
     PublicModule,
+    StorefrontModule,
     NfcModule,
     CustomersModule,
     GiftCardsModule,

@@ -1,6 +1,8 @@
 import { PushService } from '../../push/push.service';
+import type { Prisma } from '@prisma/client';
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -120,6 +122,7 @@ export class DeliveryService {
         branchId,
         type: 'DELIVERY',
         status: { not: 'CANCELLED' },
+        OR: [{ storefront: null }, { cancelledAt: null, acceptance: 'ACCEPTED' }],
         deliveryStatus: history
           ? { in: ['DELIVERED', 'FAILED'] }
           : { in: ['UNASSIGNED', 'ASSIGNED', 'PICKED_UP'] },
@@ -193,10 +196,10 @@ export class DeliveryService {
       );
 
     const result = await this.prisma.$transaction(async (tx) => {
-      const order = await tx.order.findFirst({
-        where: { id: orderId, branchId, type: 'DELIVERY' },
-      });
-      if (!order) throw new NotFoundException('Delivery order not found');
+      await tx.$executeRaw`UPDATE orders SET updatedAt = updatedAt WHERE id = ${orderId} AND branchId = ${branchId}`;
+      const order = await this.getDelivery(branchId, orderId, tx);
+      if (order.storefront && (order.cancelledAt || order.acceptance !== 'ACCEPTED'))
+        throw new ConflictException('Confirm the storefront order before assigning a rider');
       if (!['UNASSIGNED', 'ASSIGNED'].includes(order.deliveryStatus ?? ''))
         throw new BadRequestException(
           'This delivery can no longer be reassigned',
@@ -297,54 +300,50 @@ export class DeliveryService {
     status: DeliveryStatusDto,
     reason?: string,
     actorId?: string,
+    riderId?: string,
   ) {
-    const order = await this.getDelivery(branchId, orderId);
-    const current: DeliveryStatusDto = order.deliveryStatus ?? 'UNASSIGNED';
-    if (!NEXT[current].includes(status))
-      throw new BadRequestException(`Cannot move from ${current} to ${status}`);
-    if (status === 'PICKED_UP' && !order.driverId)
-      throw new BadRequestException('Assign a driver first');
-    if (status === 'UNASSIGNED' && order.driverId && actorId) {
-      await this.prisma.deliveryAssignment.create({
+    const updated = await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`UPDATE orders SET updatedAt = updatedAt WHERE id = ${orderId} AND branchId = ${branchId}`;
+      const order = await this.getDelivery(branchId, orderId, tx);
+      if (riderId && order.driverId !== riderId) throw new NotFoundException('Delivery not found');
+      if (order.storefront && (order.cancelledAt || order.acceptance !== 'ACCEPTED'))
+        throw new ConflictException('This storefront order is unavailable for delivery');
+      const current: DeliveryStatusDto = order.deliveryStatus ?? 'UNASSIGNED';
+      if (!NEXT[current].includes(status))
+        throw new BadRequestException(`Cannot move from ${current} to ${status}`);
+      if (status === 'PICKED_UP' && !order.driverId)
+        throw new BadRequestException('Assign a driver first');
+      if (order.storefront && status === 'ASSIGNED' && !order.driverId)
+        throw new BadRequestException('Select an active rider to assign the order');
+      const now = new Date();
+      if (order.storefront && status === 'PICKED_UP') {
+        if (!order.kots.length || order.kots.some((k) => k.status !== 'READY' && k.status !== 'SERVED'))
+          throw new ConflictException('All kitchen tickets must be ready before pickup');
+        await tx.kot.updateMany({ where: { orderId, status: 'READY' }, data: { status: 'SERVED', servedAt: now } });
+        await tx.kotItem.updateMany({ where: { kot: { orderId }, status: 'READY' }, data: { status: 'SERVED' } });
+        await tx.orderItem.updateMany({ where: { orderId }, data: { status: 'SERVED' } });
+      }
+      if (status === 'UNASSIGNED' && order.driverId && actorId) {
+        await tx.deliveryAssignment.create({
+          data: {
+            orderId, branchId, fromDriverId: order.driverId, toDriverId: null,
+            reason: reason?.trim().slice(0, 200) || 'Released', assignedById: actorId,
+          },
+        });
+      }
+      return tx.order.update({
+        where: { id: orderId },
         data: {
-          orderId,
-          branchId,
-          fromDriverId: order.driverId,
-          toDriverId: null,
-          reason: reason?.trim().slice(0, 200) || 'Released',
-          assignedById: actorId,
+          deliveryStatus: status,
+          ...(status === 'UNASSIGNED' ? { driverId: null, deliveryFailedReason: null } : {}),
+          ...(status === 'PICKED_UP' ? { pickedUpAt: now } : {}),
+          ...(status === 'DELIVERED' ? { deliveredAt: now } : {}),
+          ...(status === 'FAILED' ? { deliveryFailedReason: reason?.slice(0, 200) ?? null } : {}),
         },
+        include: ORDER_INCLUDE,
       });
-    }
-    return this.save(branchId, orderId, {
-      deliveryStatus: status,
-      ...(status === 'UNASSIGNED' ? { driverId: null } : {}),
-      ...(status === 'PICKED_UP' ? { pickedUpAt: new Date() } : {}),
-      ...(status === 'DELIVERED' ? { deliveredAt: new Date() } : {}),
-      ...(status === 'FAILED'
-        ? { deliveryFailedReason: reason?.slice(0, 200) ?? null }
-        : {}),
     });
-  }
-
-  private async getDelivery(branchId: string, orderId: string) {
-    const order = await this.prisma.order.findFirst({
-      where: { id: orderId, branchId, type: 'DELIVERY' },
-    });
-    if (!order) throw new NotFoundException('Delivery order not found');
-    return order;
-  }
-
-  private async save(
-    branchId: string,
-    orderId: string,
-    data: Record<string, unknown>,
-  ) {
-    const updated = await this.prisma.order.update({
-      where: { id: orderId },
-      data,
-      include: ORDER_INCLUDE,
-    });
+    if (status === 'PICKED_UP') this.realtime.emitToBranch(branchId, 'kot.updated', { orderId });
     this.realtime.emitToBranch(branchId, 'order.updated', { id: orderId });
     void this.webhooks.emitForBranch(branchId, 'delivery.updated', {
       orderId,
@@ -354,5 +353,14 @@ export class DeliveryService {
       address: updated.deliveryAddress,
     });
     return updated;
+  }
+
+  private async getDelivery(branchId: string, orderId: string, tx: Prisma.TransactionClient = this.prisma) {
+    const order = await tx.order.findFirst({
+      where: { id: orderId, branchId, type: 'DELIVERY' },
+      include: { storefront: { select: { orderId: true } }, kots: { select: { status: true } } },
+    });
+    if (!order) throw new NotFoundException('Delivery order not found');
+    return order;
   }
 }

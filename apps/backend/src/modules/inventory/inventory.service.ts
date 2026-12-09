@@ -275,6 +275,7 @@ export class InventoryService {
     userId: string,
     orderId: string,
     lines: { menuItemId: string; quantity: number }[],
+    requireAvailable = false,
   ): Promise<{ skipped: StockPlan['skipped'] }> {
     if (lines.length === 0) return { skipped: [] };
     const already = await tx.stockMovement.count({
@@ -283,6 +284,11 @@ export class InventoryService {
     if (already > 0) return { skipped: [] };
 
     const plan = await this.planFor(tx, lines);
+    if (requireAvailable && plan.skipped.length) {
+      throw new BadRequestException(
+        `Inventory needs to be configured for ${plan.skipped.map((item) => item.name).join(', ')}`,
+      );
+    }
     for (const [ingredientId, quantity] of plan.needs) {
       if (quantity <= 0) continue;
       await this.stockService.consumeStock(
@@ -294,12 +300,41 @@ export class InventoryService {
           type: 'CONSUMPTION',
           note: 'Order checkout',
           userId,
-          allowNegative: true,
+          allowNegative: !requireAvailable,
           orderId,
         },
       );
     }
     return { skipped: plan.skipped };
+  }
+
+  async restoreUnpreparedOrder(tx: Tx, branchId: string, userId: string, orderId: string) {
+    const consumed = await tx.stockMovement.groupBy({
+      by: ['ingredientId'],
+      where: { branchId, orderId, type: 'CONSUMPTION' },
+      _sum: { quantity: true },
+    });
+    for (const movement of consumed) {
+      await this.stockService.restoreStock(
+        tx,
+        branchId,
+        movement.ingredientId,
+        -Number(movement._sum.quantity),
+        { userId, orderId, note: 'Storefront order cancelled before preparation' },
+      );
+    }
+  }
+
+  async assertStorefrontStock(branchId: string, lines: { menuItemId: string; quantity: number }[]) {
+    const plan = await this.planFor(this.prisma, lines);
+    const ingredients = await this.prisma.ingredient.findMany({
+      where: { branchId, id: { in: [...plan.needs.keys()] } },
+      select: { id: true, currentStock: true },
+    });
+    if (plan.skipped.length || ingredients.length !== plan.needs.size ||
+        ingredients.some((stock) => stock.currentStock.lt(plan.needs.get(stock.id)!))) {
+      throw new BadRequestException('Some items in this basket are currently unavailable');
+    }
   }
 
   // Puts physically returned units back in stock (compensating REVERSAL

@@ -56,8 +56,8 @@ if (!existsSync(envPath)) {
   }
 }
 
-const databaseUrl =
-  process.env.DATABASE_URL ?? parseEnv(readFileSync(envPath, 'utf8')).DATABASE_URL;
+const localEnv = parseEnv(readFileSync(envPath, 'utf8'));
+const databaseUrl = process.env.DATABASE_URL ?? localEnv.DATABASE_URL;
 const databasePath = join(dataDir, 'urbanbite.db');
 // Prisma's SQLite migration engine on Windows requires the file to exist.
 if (databaseUrl === defaultDatabaseUrl && !existsSync(databasePath)) {
@@ -93,7 +93,9 @@ try {
   }
 }
 
-if (!hasUsers) {
+const demoBootstrapDisabled = process.env.NODE_ENV === 'production' ||
+  (process.env.DISABLE_DEMO_BOOTSTRAP ?? localEnv.DISABLE_DEMO_BOOTSTRAP) === 'true';
+if (!hasUsers && !demoBootstrapDisabled) {
   console.log('[urbanbite] Empty database detected — seeding starter accounts and menu...');
   execSync('pnpm --filter @urbanbite/backend prisma:seed', {
     cwd: root,

@@ -11,6 +11,7 @@ export const PERMISSIONS = [
   { key: "orders.edit", label: "Edit Orders", category: "Orders" },
   { key: "orders.cancel", label: "Cancel Orders", category: "Orders" },
   { key: "orders.accept", label: "Accept / Decline Incoming Orders", category: "Orders" },
+  { key: "storefront.manage", label: "Manage Storefront Orders and Refunds", category: "Orders" },
   { key: "discounts.apply", label: "Apply Discounts", category: "Orders" },
   { key: "discounts.unlimited", label: "Discount Above the Cashier Limit", category: "Orders" },
   { key: "refunds.process", label: "Process Refunds", category: "Orders" },
@@ -100,6 +101,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<StaffRole, PermissionKey[]> = {
   ADMINISTRATOR: PERMISSIONS.map((p) => p.key),
   RESTAURANT_MANAGER: [
     "sales.view", "orders.create", "orders.edit", "orders.cancel", "orders.accept",
+    "storefront.manage",
     "discounts.apply", "discounts.unlimited", "bills.print", "tables.manage", "tables.view", "menu.manage", "menu.view",
     "inventory.manage", "reports.access", "kds.manage",
     "reservations.manage", "customers.manage", "refunds.process",
@@ -108,6 +110,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<StaffRole, PermissionKey[]> = {
   ],
   CASHIER: [
     "table.session", "orders.create", "orders.edit", "orders.accept", "bills.print", "discounts.apply",
+    "storefront.manage",
     "sales.view", "customers.manage", "dashboard.sales.view",
     "menu.view", "tables.view",
   ],

@@ -19,6 +19,7 @@ export interface ReportResult {
 
 export const REPORT_CATALOG = [
   { key: 'sales-daily', title: 'Daily sales', group: 'Sales' },
+  { key: 'sales-storefront', title: 'Storefront sales and refunds', group: 'Sales' },
   { key: 'sales-by-item', title: 'Sales by item', group: 'Sales' },
   { key: 'sales-by-category', title: 'Sales by category', group: 'Sales' },
   { key: 'popular-items', title: 'Popular items', group: 'Sales' },
@@ -46,6 +47,7 @@ export const REPORT_CATALOG = [
 // reports.access (e.g. to an inventory manager) never leaks sales figures.
 export const SALES_REPORT_KEYS: ReadonlySet<string> = new Set([
   'sales-daily',
+  'sales-storefront',
   'sales-by-item',
   'sales-by-category',
   'popular-items',
@@ -121,6 +123,35 @@ export class ReportsService {
     });
 
     switch (key) {
+      case 'sales-storefront': {
+        const [payments, refunds] = await Promise.all([
+          this.prisma.payment.findMany({
+            where: { createdAt: range, order: { branchId, storefront: { isNot: null } } },
+            select: { amount: true, createdAt: true },
+          }),
+          this.prisma.refund.findMany({
+            where: { createdAt: range, order: { branchId, storefront: { isNot: null } } },
+            select: { amount: true, createdAt: true },
+          }),
+        ]);
+        const days = new Map<string, { orders: number; gross: number; refunds: number }>();
+        const day = (date: Date) => {
+          const key = localDate(date, tz);
+          const totals = days.get(key) ?? { orders: 0, gross: 0, refunds: 0 };
+          days.set(key, totals);
+          return totals;
+        };
+        for (const payment of payments) {
+          const totals = day(payment.createdAt);
+          totals.orders++;
+          totals.gross += Number(payment.amount);
+        }
+        for (const refund of refunds) day(refund.createdAt).refunds += Number(refund.amount);
+        return out(['Date', 'Paid orders', 'Gross payments', 'Settled refunds', 'Net'], [...days.entries()]
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([date, totals]) => [date, totals.orders, round2(totals.gross), round2(totals.refunds), round2(totals.gross - totals.refunds)]));
+      }
+
       case 'sales-daily': {
         const orders = await this.prisma.order.findMany({
           where: { branchId, status: 'PAID', billedAt: range },
@@ -247,19 +278,23 @@ export class ReportsService {
       }
 
       case 'payment-methods': {
-        const g = await this.prisma.payment.groupBy({
-          by: ['method'],
-          where: { createdAt: range, order: { branchId, status: 'PAID' } },
-          _count: { _all: true },
-          _sum: { amount: true },
-        });
+        const [g, ssl] = await Promise.all([
+          this.prisma.payment.groupBy({
+            by: ['method'],
+            where: { createdAt: range, order: { branchId, status: 'PAID', storefront: null } },
+            _count: { _all: true },
+            _sum: { amount: true },
+          }),
+          this.prisma.payment.aggregate({
+            where: { createdAt: range, order: { branchId, status: 'PAID', storefront: { isNot: null } } },
+            _count: { _all: true }, _sum: { amount: true },
+          }),
+        ]);
+        const rows: CsvValue[][] = g.map((r) => [r.method, r._count._all, round2(Number(r._sum.amount ?? 0))]);
+        if (ssl._count._all) rows.push(['SSLCOMMERZ', ssl._count._all, round2(Number(ssl._sum.amount ?? 0))]);
         return out(
           ['Method', 'Payments', 'Amount'],
-          g.map((r) => [
-            r.method,
-            r._count._all,
-            round2(Number(r._sum.amount ?? 0)),
-          ]),
+          rows,
         );
       }
 
@@ -490,7 +525,7 @@ export class ReportsService {
       case 'staff-sales': {
         const g = await this.prisma.order.groupBy({
           by: ['createdById'],
-          where: { branchId, status: 'PAID', billedAt: range },
+          where: { branchId, status: 'PAID', billedAt: range, storefront: null },
           _count: { _all: true },
           _sum: { totalAmount: true, tipAmount: true },
         });

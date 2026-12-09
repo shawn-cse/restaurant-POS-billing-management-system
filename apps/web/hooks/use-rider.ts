@@ -17,6 +17,7 @@ export interface RiderCard {
   pickup: { name: string; address: string | null; phone: string | null };
   customer: { name: string | null; phone: string | null };
   address: string | null;
+  city: string | null;
   pincode: string | null;
   location: { lat: number | null; lng: number | null; place: string | null; mapsUrl: string };
   notes: string | null;
@@ -24,6 +25,7 @@ export interface RiderCard {
   amountToCollect: number;
   orderTotal: number;
   foodReady: boolean;
+  requiresKitchenReady: boolean;
 }
 
 export interface RiderMe {

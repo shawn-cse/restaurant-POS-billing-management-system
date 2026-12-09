@@ -30,6 +30,7 @@ const GRANT_WHEN_CREATED: Record<string, string[]> = {
   'menu.price': ['RESTAURANT_MANAGER'],
   'table.session': ['RESTAURANT_MANAGER', 'CASHIER', 'WAITER'],
   'ratings.view': ['RESTAURANT_MANAGER'],
+  'storefront.manage': ['RESTAURANT_MANAGER', 'CASHIER'],
 };
 
 @Injectable()

@@ -15,6 +15,7 @@ const CARD_INCLUDE = {
   customer: { select: { name: true, phone: true } },
   payments: { select: { amount: true } },
   kots: { select: { status: true } },
+  storefront: { select: { city: true } },
   branch: { select: { name: true, address: true, phone: true } },
 } satisfies Prisma.OrderInclude;
 
@@ -50,6 +51,7 @@ function present(o: Card) {
       phone: o.deliveryPhone ?? o.customer?.phone ?? null,
     },
     address: o.deliveryAddress,
+    city: o.storefront?.city ?? null,
     pincode: o.deliveryPincode,
     // Where the customer asked to be met: exact GPS fix (if they shared it) and/or a named place.
     location: {
@@ -60,7 +62,7 @@ function present(o: Card) {
         o.deliveryLat != null && o.deliveryLng != null
           ? `https://www.google.com/maps/dir/?api=1&destination=${o.deliveryLat},${o.deliveryLng}`
           : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-              [o.deliveryPlace, o.deliveryAddress, o.deliveryPincode]
+              [o.deliveryPlace, o.deliveryAddress, o.storefront?.city, o.deliveryPincode]
                 .filter(Boolean)
                 .join(', '),
             )}`,
@@ -70,6 +72,7 @@ function present(o: Card) {
     // What to collect at the door; 0 when the order is already paid.
     amountToCollect: Math.max(Math.round((total - paid) * 100) / 100, 0),
     orderTotal: total,
+    requiresKitchenReady: !!o.storefront,
     foodReady:
       kitchen.length > 0 &&
       kitchen.every((k) => ['READY', 'SERVED'].includes(k)),
@@ -206,6 +209,8 @@ export class RiderService {
       orderId,
       status,
       reason?.trim(),
+      undefined,
+      userId,
     );
     const card = await this.prisma.order.findUniqueOrThrow({
       where: { id: orderId },

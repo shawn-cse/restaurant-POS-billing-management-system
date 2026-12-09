@@ -2,7 +2,8 @@
   "name": "UrbanBite",
   "short_name": "UrbanBite",
   "description": "UrbanBite restaurant POS, kitchen, orders and operations",
-  "start_url": "/",
+  "id": "/",
+  "start_url": "/login",
   "scope": "/",
   "display": "standalone",
   "display_override": [

@@ -6,7 +6,7 @@ export function realtimeInvalidations(event: string, branchId: string): string[]
   switch (event) {
     case "kot.created":
     case "kot.updated":
-      return [["kds"], ["dashboard"], ["orders"]];
+      return [["kds"], ["dashboard"], ["orders"], ["staff-storefront", branchId]];
     case "kot.reprinted":
       return [["kds"], ["orders"]];
     case "table.updated":
@@ -17,7 +17,7 @@ export function realtimeInvalidations(event: string, branchId: string): string[]
     case "order.deleted":
       // ["kds"]: incoming orders waiting to be accepted, and tickets that a
       // cancel/decline/payment changed, live on the kitchen screen too.
-      return [["dashboard"], ["floors", branchId], ["orders"], ["kds"], ["deliveries"], ["rider"]];
+      return [["dashboard"], ["floors", branchId], ["orders"], ["kds"], ["deliveries"], ["rider"], ["staff-storefront", branchId]];
     case "rider.assigned":
     case "rider.unassigned":
       return [["rider"], ["deliveries"]];

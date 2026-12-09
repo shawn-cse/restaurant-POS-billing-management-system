@@ -32,6 +32,8 @@ const nextConfig: NextConfig = {
       { pathname: "/api/uploads/**" },
       { pathname: "/logo.png" },
       { pathname: "/brand-lockup.png" },
+      { pathname: "/storefront-hero.webp" },
+      { pathname: "/demo-menu/**" },
       { pathname: "/icons/**" },
     ],
     // WebP only: AVIF is smaller but slow to encode on a small restaurant PC.
@@ -42,6 +44,12 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];
+  },
+  async redirects() {
+    return [
+      { source: "/home", destination: "/", permanent: true },
+      { source: "/urbanbite", destination: "/", permanent: true },
+    ];
   },
   // socket.io's endpoint is literally "/socket.io/" — the backend 404s on the
   // slash-less form, so Next must not redirect it.

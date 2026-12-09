@@ -607,6 +607,7 @@ async function main() {
         categoryId: item.categoryId,
         stationId: item.stationId,
         name: item.name,
+        imageUrl: `/demo-menu/${item.id}.webp`,
         price: item.price,
         taxRatePercent: item.taxRatePercent,
         isVeg: item.isVeg,

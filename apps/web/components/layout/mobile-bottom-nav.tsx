@@ -31,7 +31,8 @@ export function MobileBottomNav({
   const allowed = NAV_ITEMS.filter(
     (item) => !item.permission || hasPermission(user, item.permission),
   );
-  const primary = PRIMARY_HREFS.map((href) => allowed.find((i) => i.href === href))
+  const primaryHrefs = user?.roleName === "DELIVERY_STAFF" ? ["/rider", ...PRIMARY_HREFS] : PRIMARY_HREFS;
+  const primary = primaryHrefs.map((href) => allowed.find((i) => i.href === href))
     .filter((i): i is (typeof allowed)[number] => !!i)
     .slice(0, PRIMARY_COUNT);
 

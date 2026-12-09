@@ -112,7 +112,9 @@ export function NotificationBell() {
 
   const handleSelect = (notification: NotificationEntry) => {
     if (!notification.readAt) markRead.mutate(notification.id);
-    if (
+    if (notification.type.startsWith("storefront.")) {
+      router.push("/online-orders");
+    } else if (
       (notification.entity === "Order" || notification.entity === "Reservation") &&
       notification.entityId
     ) {

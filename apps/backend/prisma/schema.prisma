@@ -157,6 +157,8 @@ model Branch {
   // one from the dashboard; true = accepted automatically on arrival.
   autoConfirmOrders       Boolean @default(false)
   autoConfirmReservations Boolean @default(false)
+  storefrontEnabled       Boolean @default(false)
+  storefrontAccounts      StorefrontAccount[]
 
   // Self-service kiosk (2026-10-17). kioskToken is the opaque, unguessable
   // credential in the public /kiosk/<token> URL (same idea as
@@ -1468,6 +1470,7 @@ model Customer {
   referralsMade    Referral[]        @relation("ReferralReferrer")
   referralReceived Referral?         @relation("ReferralReferred")
   pointsLedger     PointsLedger[]
+  storefrontAccount StorefrontAccount?
 
   @@index([branchId, phone])
   @@map("customers")
@@ -1723,6 +1726,7 @@ model Order {
   payments            Payment[]
   giftCardRedemptions GiftCardRedemption[]
   refunds             Refund[]
+  storefront          StorefrontOrder?
 
   @@unique([branchId, orderNumber])
   @@unique([branchId, clientRequestId])
@@ -1731,6 +1735,74 @@ model Order {
   @@index([branchId, deliveryStatus])
   @@index([integrationKeyId])
   @@map("orders")
+}
+
+model StorefrontAccount {
+  id           String @id @default(cuid())
+  branchId     String
+  branch       Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  customerId   String? @unique
+  customer     Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  name         String
+  username     String?
+  email        String
+  passwordHash String
+  sessions     StorefrontSession[]
+  orders       StorefrontOrder[]
+
+  @@unique([branchId, email])
+  @@unique([branchId, username])
+  @@map("storefront_accounts")
+}
+
+model StorefrontSession {
+  tokenHash  String @id
+  accountId  String
+  account    StorefrontAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  expiresAt  DateTime
+
+  @@index([expiresAt])
+  @@map("storefront_sessions")
+}
+
+enum StorefrontPaymentStatus {
+  UNPAID
+  STARTING
+  PENDING
+  PAID
+  REVIEW
+}
+
+enum StorefrontRefundStatus {
+  NONE
+  QUEUED
+  SUBMITTING
+  PROCESSING
+  REFUNDED
+  REVIEW
+}
+
+model StorefrontOrder {
+  orderId        String @id
+  order          Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  accountId      String
+  account        StorefrontAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  city           String
+  transactionId  String @unique
+  paymentStatus  StorefrontPaymentStatus @default(UNPAID)
+  checkoutUrl    String?
+  bankReference  String? @unique
+  expiresAt      DateTime
+  nextCheckAt    DateTime
+  refundStatus   StorefrontRefundStatus @default(NONE)
+  refundReference String? @unique
+  refundAttemptAt DateTime?
+  refundCheckAt   DateTime?
+
+  @@index([accountId])
+  @@index([paymentStatus, nextCheckAt])
+  @@index([refundStatus, refundCheckAt])
+  @@map("storefront_orders")
 }
 
 model OrderItem {

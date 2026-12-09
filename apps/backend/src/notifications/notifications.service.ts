@@ -58,6 +58,7 @@ export class NotificationsService {
 
   /** Where the mobile app opens when a notification is tapped. */
   private pathFor(p: NotifyPayload) {
+    if (p.type.startsWith('storefront.')) return '/online-orders';
     if (p.type.startsWith('order.')) return '/orders';
     if (p.type.startsWith('reservation')) return '/reservations';
     if (p.type.startsWith('stock.')) return '/inventory';

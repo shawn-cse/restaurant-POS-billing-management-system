@@ -89,7 +89,7 @@ export class GatewayPaymentsService {
     }
 
     const order = await this.prisma.order.findFirst({
-      where: { id: orderId, branchId },
+      where: { id: orderId, branchId, storefront: null },
       select: { id: true, status: true, acceptance: true, orderNumber: true },
     });
     if (!order) throw new NotFoundException('Order not found');

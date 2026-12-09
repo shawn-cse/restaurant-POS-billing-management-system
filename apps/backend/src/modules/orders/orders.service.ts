@@ -77,7 +77,7 @@ export class OrdersService {
 
   async listOpen(branchId: string, tableId?: string) {
     return this.prisma.order.findMany({
-      where: { branchId, status: 'OPEN', ...(tableId ? { tableId } : {}) },
+      where: { branchId, status: 'OPEN', storefront: null, ...(tableId ? { tableId } : {}) },
       include: { table: true, items: true, customer: true },
       orderBy: { createdAt: 'desc' },
     });
@@ -190,6 +190,7 @@ export class OrdersService {
       /** Table self-ordering: how the guest will pay, and whether the kitchen waits for an online payment. */
       payIntent?: 'CASH' | 'ONLINE';
       heldForPayment?: boolean;
+      storefront?: Prisma.StorefrontOrderUncheckedCreateWithoutOrderInput;
     } = {},
   ) {
     const channel = options.channel ?? 'STAFF';
@@ -207,7 +208,13 @@ export class OrdersService {
     if (channel === 'ONLINE')
       await this.assertOrderableOnWebsite(branchId, menuItemIds);
     const menuItems = await this.prisma.menuItem.findMany({
-      where: { id: { in: menuItemIds }, branchId },
+      where: {
+        id: { in: menuItemIds },
+        branchId,
+        ...(options.storefront
+          ? { isActive: true, category: { isActive: true, showOnWebsite: true } }
+          : {}),
+      },
     });
     if (menuItems.length !== menuItemIds.length) {
       throw new BadRequestException(
@@ -315,6 +322,9 @@ export class OrdersService {
         (await this.prisma.deliveryZone.count({
           where: { branchId, isActive: true },
         })) > 0;
+      if (options.storefront && !hasZones) {
+        throw new BadRequestException('Delivery is currently unavailable');
+      }
       if (hasZones && !dto.delivery) {
         throw new BadRequestException(
           'Delivery orders need an address, pincode and phone',
@@ -395,7 +405,10 @@ export class OrdersService {
           subtotal: totals.subtotal,
           taxAmount: totals.taxAmount,
           discountAmount: 0,
-          totalAmount: totals.subtotal,
+          totalAmount: round2(
+            totals.subtotal + (options.storefront ? Number(delivery?.deliveryFee ?? 0) : 0),
+          ),
+          ...(options.storefront ? { storefront: { create: options.storefront } } : {}),
           scheduledFor,
           ...(delivery
             ? {
@@ -458,7 +471,8 @@ export class OrdersService {
       return created;
     });
 
-    if (options.historical) return this.getOrder(branchId, order.id);
+    if (options.historical || options.storefront)
+      return this.getOrder(branchId, order.id);
 
     // `acceptance` rides along so a kitchen screen can sound the alert for an
     // order that is waiting on a yes/no (it has no ticket to announce yet).
@@ -524,7 +538,7 @@ export class OrdersService {
     options: { enforceModifierLimits?: boolean; websiteOnly?: boolean } = {},
   ) {
     const order = await this.prisma.order.findFirst({
-      where: { id: orderId, branchId },
+      where: { id: orderId, branchId, storefront: null },
       include: { items: true, payments: { select: { id: true } } },
     });
     if (!order) throw new NotFoundException('Order not found');
@@ -661,6 +675,7 @@ export class OrdersService {
     return this.prisma.order.findMany({
       where: {
         branchId,
+        storefront: null,
         ...statusWhere,
         ...(filters.channel ? { channel: filters.channel } : {}),
         ...(filters.type ? { type: filters.type as never } : {}),
@@ -677,7 +692,7 @@ export class OrdersService {
    */
   async releaseHeldOrder(branchId: string, orderId: string): Promise<boolean> {
     const order = await this.prisma.order.findFirst({
-      where: { id: orderId, branchId },
+      where: { id: orderId, branchId, storefront: null },
       include: { items: true },
     });
     if (!order || !order.heldForPayment || order.status === 'CANCELLED')
@@ -726,7 +741,7 @@ export class OrdersService {
 
   async acceptOrder(branchId: string, orderId: string, userId: string) {
     const order = await this.prisma.order.findFirst({
-      where: { id: orderId, branchId },
+      where: { id: orderId, branchId, storefront: null },
       include: { items: true },
     });
     if (!order) throw new NotFoundException('Order not found');
@@ -826,7 +841,7 @@ export class OrdersService {
 
     const ids = [...new Set(orderIds)];
     const orders = await this.prisma.order.findMany({
-      where: { id: { in: ids }, branchId },
+      where: { id: { in: ids }, branchId, storefront: null },
       include: { items: true, payments: true },
     });
     if (orders.length !== ids.length) {
@@ -962,7 +977,7 @@ export class OrdersService {
   ) {
     const reason = options.reason?.trim() || undefined;
     const order = await this.prisma.order.findFirst({
-      where: { id: orderId, branchId },
+      where: { id: orderId, branchId, storefront: null },
       include: { kots: true, payments: true },
     });
     if (!order) throw new NotFoundException('Order not found');
@@ -1109,7 +1124,7 @@ export class OrdersService {
 
   private async editableOrder(branchId: string, orderId: string) {
     const order = await this.prisma.order.findFirst({
-      where: { id: orderId, branchId },
+      where: { id: orderId, branchId, storefront: null },
       include: { items: true, payments: { select: { id: true } } },
     });
     if (!order) throw new NotFoundException('Order not found');
@@ -1583,7 +1598,7 @@ export class OrdersService {
     mayExceedDiscountCap = false,
   ) {
     const order = await this.prisma.order.findFirst({
-      where: { id: orderId, branchId },
+      where: { id: orderId, branchId, storefront: null },
       include: { items: true, customer: true, payments: true },
     });
     if (!order) throw new NotFoundException('Order not found');
@@ -1991,7 +2006,7 @@ export class OrdersService {
       throw new BadRequestException('A refund must be more than zero');
     }
     const order = await this.prisma.order.findFirst({
-      where: { id: orderId, branchId },
+      where: { id: orderId, branchId, storefront: null },
     });
     if (!order) throw new NotFoundException('Order not found');
     if (order.status !== 'PAID') {
@@ -2122,11 +2137,11 @@ export class OrdersService {
     }
     const [target, source] = await Promise.all([
       this.prisma.order.findFirst({
-        where: { id: targetOrderId, branchId },
+        where: { id: targetOrderId, branchId, storefront: null },
         include: { payments: { select: { id: true } } },
       }),
       this.prisma.order.findFirst({
-        where: { id: sourceOrderId, branchId },
+        where: { id: sourceOrderId, branchId, storefront: null },
         include: { payments: { select: { id: true } } },
       }),
     ]);
@@ -2402,7 +2417,7 @@ export class OrdersService {
     return due.length;
   }
 
-  private async generateKots(
+  async generateKots(
     tx: Prisma.TransactionClient,
     orderId: string,
     branchId: string,
@@ -2469,6 +2484,7 @@ export class OrdersService {
           select: {
             id: true,
             orderNumber: true,
+            storefront: { select: { orderId: true } },
             table: { select: { assignedWaiterId: true, number: true } },
           },
         },
@@ -2489,6 +2505,13 @@ export class OrdersService {
     if (target === 'SERVED') stamps.servedAt = now;
 
     const updated = await this.prisma.$transaction(async (tx) => {
+      if (kot.order.storefront) {
+        const active = await tx.order.updateMany({
+          where: { id: kot.order.id, cancelledAt: null },
+          data: { updatedAt: now },
+        });
+        if (!active.count) throw new ConflictException('This order was cancelled');
+      }
       const moved = await tx.kot.updateMany({
         where: { id: kotId, status: kot.status },
         data: {

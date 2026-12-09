@@ -6,6 +6,10 @@ import {
   STAFF_ROLES,
 } from '@urbanbite/types';
 import { PrismaService } from './prisma.service';
+import {
+  DEMO_STOREFRONT_ACCOUNT_ID,
+  localDemoStorefrontEnabled,
+} from './demo-storefront';
 
 function round2(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100;
@@ -28,13 +32,39 @@ export class DatabaseInitService implements OnApplicationBootstrap {
 
   constructor(private readonly prisma: PrismaService) {}
 
+  private async initDemoCustomer(branchId: string) {
+    if (!localDemoStorefrontEnabled()) return;
+    const username = 'customer1';
+    const email = 'customer1@example.com';
+    const existing = await this.prisma.storefrontAccount.findFirst({
+      where: {
+        branchId,
+        OR: [{ username }, { email }, { id: DEMO_STOREFRONT_ACCOUNT_ID }],
+      },
+      select: { id: true },
+    });
+    if (existing) return;
+
+    const name = 'Demo Customer';
+    await this.prisma.storefrontAccount.create({
+      data: {
+        id: DEMO_STOREFRONT_ACCOUNT_ID,
+        branch: { connect: { id: branchId } },
+        name,
+        username,
+        email,
+        passwordHash: await bcrypt.hash('abc123', 12),
+        customer: { create: { branchId, name, email, marketingOptOut: true } },
+      },
+    });
+  }
+
   async onApplicationBootstrap() {
+    if (process.env.NODE_ENV === 'production' || process.env.DISABLE_DEMO_BOOTSTRAP === 'true') return;
     try {
       this.logger.log('Checking and initializing database defaults...');
       await this.initDatabase();
-      this.logger.log(
-        'Database initialization complete. Admin login ready: admin / admin@gmail.com / abc123',
-      );
+      this.logger.log('Development data initialization complete');
     } catch (err) {
       this.logger.error('Error during database initialization:', err);
     }
@@ -87,6 +117,7 @@ export class DatabaseInitService implements OnApplicationBootstrap {
       where: { country: 'IN' },
       data: { country: 'BD' },
     });
+    await this.initDemoCustomer(branch.id);
 
     // 4. Roles & Permissions
     const roleByName = new Map<string, string>();
@@ -150,7 +181,6 @@ export class DatabaseInitService implements OnApplicationBootstrap {
         data: {
           username: 'admin',
           email: 'admin@gmail.com',
-          passwordHash,
           isActive: true,
           roleId: ownerRoleId,
         },
@@ -357,6 +387,7 @@ export class DatabaseInitService implements OnApplicationBootstrap {
           categoryId: item.categoryId,
           stationId: item.stationId,
           name: item.name,
+          imageUrl: `/demo-menu/${item.id}.webp`,
           price: item.price,
           taxRatePercent: item.taxRatePercent,
           isVeg: item.isVeg,
