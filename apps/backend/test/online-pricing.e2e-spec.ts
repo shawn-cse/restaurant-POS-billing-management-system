@@ -62,7 +62,7 @@ run('Website pricing and location (e2e)', () => {
     owner = request.agent(app.getHttpServer());
     await owner
       .post('/api/v1/auth/login')
-      .send({ email: 'owner@demo.local', password: 'Password123!' })
+      .send({ email: 'admin@gmail.com', password: 'abc123' })
       .expect(201);
     restaurantId = (
       await prisma.branch.findUniqueOrThrow({ where: { id: BRANCH } })

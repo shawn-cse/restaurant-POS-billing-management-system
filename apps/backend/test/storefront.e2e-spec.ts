@@ -206,6 +206,10 @@ run('Storefront on a dedicated migrated SQLite database', () => {
   });
 
   it('keeps existing accounts reachable when a branch pauses ordering', async () => {
+    const restaurant = await db.restaurant.findUniqueOrThrow({
+      where: { id: restaurantId },
+      select: { name: true },
+    });
     await http()
       .get('/api/v1/storefront/locations')
       .expect(200, [
@@ -213,7 +217,7 @@ run('Storefront on a dedicated migrated SQLite database', () => {
           id: branchId,
           name: 'Main Branch',
           address: '123 Demo Street',
-          restaurant: { name: 'UrbanBite' },
+          restaurant,
         },
       ]);
     await http()
@@ -230,7 +234,7 @@ run('Storefront on a dedicated migrated SQLite database', () => {
             id: branchId,
             name: 'Main Branch',
             address: '123 Demo Street',
-            restaurant: { name: 'UrbanBite' },
+            restaurant,
           },
         ]);
       await http()
@@ -244,6 +248,63 @@ run('Storefront on a dedicated migrated SQLite database', () => {
         .send({ enabled: true })
         .expect(200);
     }
+  });
+
+  it('publishes staff menu changes and blocks checkout for hidden food', async () => {
+    const menu = '/api/v1/menu';
+    const branch = `?branchId=${branchId}`;
+    const category = await http()
+      .post(`${menu}/categories${branch}`)
+      .set('Cookie', owner)
+      .send({ name: 'Storefront test specials', showOnWebsite: true })
+      .expect(201);
+    const categoryId = String(category.body.id);
+    const created = await http()
+      .post(`${menu}/items${branch}`)
+      .set('Cookie', owner)
+      .send({ categoryId, name: 'Test biryani', price: 180 })
+      .expect(201);
+    const menuItemId = String(created.body.id);
+    const readMenu = async () =>
+      (await http().get(`${shop}/menu`).expect(200)).body.categories as {
+        id: string;
+        items: { id: string; name: string; price: number }[];
+      }[];
+
+    expect(
+      (await readMenu()).find((entry) => entry.id === categoryId)?.items,
+    ).toEqual([
+      expect.objectContaining({ id: menuItemId, name: 'Test biryani', price: 180 }),
+    ]);
+    await http()
+      .patch(`${menu}/items/${menuItemId}${branch}`)
+      .set('Cookie', owner)
+      .send({ price: 195 })
+      .expect(200);
+    const order = await http()
+      .post(`${shop}/orders`)
+      .set('Cookie', customer)
+      .send({ ...basket(), items: [{ menuItemId, quantity: 1 }] })
+      .expect(201);
+    expect(Number(order.body.total)).toBe(240);
+    await http()
+      .post(`${shop}/orders/${String(order.body.id)}/cancel`)
+      .set('Cookie', customer)
+      .send({ reason: 'Test order' })
+      .expect(201);
+    await http()
+      .patch(`${menu}/categories/${categoryId}${branch}`)
+      .set('Cookie', owner)
+      .send({ showOnWebsite: false })
+      .expect(200);
+    expect((await readMenu()).some((entry) => entry.id === categoryId)).toBe(
+      false,
+    );
+    await http()
+      .post(`${shop}/orders`)
+      .set('Cookie', customer)
+      .send({ ...basket(), items: [{ menuItemId, quantity: 1 }] })
+      .expect(400);
   });
 
   it('shows menu photos and accepts the demo username and email only in local development', async () => {

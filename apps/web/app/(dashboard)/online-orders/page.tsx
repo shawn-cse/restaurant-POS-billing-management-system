@@ -54,13 +54,13 @@ export default function OnlineOrdersPage() {
         <h1 className="text-[32px] font-semibold tracking-tight">Online Orders</h1>
         <p className="text-sm text-muted-foreground">Confirm paid storefront orders, manage refunds, and dispatch deliveries.</p>
       </div>
-      {branchId && <OnlineOrderQueue key={branchId} branchId={branchId} canConfigure={hasPermission(me?.user, "settings.manage")} />}
+      {branchId && <OnlineOrderQueue key={branchId} branchId={branchId} canConfigure={hasPermission(me?.user, "settings.manage")} canManageMenu={hasPermission(me?.user, "menu.manage")} />}
       {branchId && hasPermission(me?.user, "delivery.manage") && <StorefrontDeliveryZones key={branchId} branchId={branchId} />}
     </div>
   );
 }
 
-function OnlineOrderQueue({ branchId, canConfigure }: { branchId: string; canConfigure: boolean }) {
+function OnlineOrderQueue({ branchId, canConfigure, canManageMenu }: { branchId: string; canConfigure: boolean; canManageMenu: boolean }) {
   const client = useQueryClient();
   const base = `/staff/storefront/${encodeURIComponent(branchId)}`;
   const key = ["staff-storefront", branchId];
@@ -136,6 +136,7 @@ function OnlineOrderQueue({ branchId, canConfigure }: { branchId: string; canCon
               <span role="status" className="break-all text-sm text-muted-foreground">{copyState}</span>
             </div>
           )}
+          <p className="text-sm text-muted-foreground">Active dishes in active categories marked Show on website appear in the customer menu. {canManageMenu && <Link href="/menu" className="font-medium underline underline-offset-4">Manage menu</Link>}</p>
           {update.isError && <p role="alert" className="text-sm text-destructive">{storefrontError(update.error)}</p>}
         </Card>
       )}

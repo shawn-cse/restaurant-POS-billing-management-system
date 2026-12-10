@@ -8,5 +8,5 @@ export default async function StorefrontPage({ params, searchParams }: {
   searchParams: Promise<{ order?: string; signIn?: string }>;
 }) {
   const [{ branchId }, { order, signIn }] = await Promise.all([params, searchParams]);
-  return <StorefrontApp branchId={branchId} initialOrder={typeof order === "string" ? order : null} initialSignIn={signIn === "1"} />;
+  return <StorefrontApp key={branchId} branchId={branchId} initialOrder={typeof order === "string" ? order : null} initialSignIn={signIn === "1"} />;
 }

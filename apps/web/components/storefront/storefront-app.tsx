@@ -9,9 +9,10 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { api, ApiError } from "@/lib/api";
 import { formatCurrency } from "@/lib/format";
 import { subtotalOf } from "@/lib/pricing-preview";
-import { basketLineTotal, shopPhotoUrl, storefrontError, type BasketLine, type DeliveryQuote, type Modifier, type ShopAccount, type ShopItem, type ShopMenu, type ShopOrder } from "@/lib/storefront";
+import { basketLineTotal, shopPhotoUrl, storefrontError, type DeliveryQuote, type Modifier, type ShopAccount, type ShopItem, type ShopMenu, type ShopOrder } from "@/lib/storefront";
 import { ItemOptions, shopButton, shopInput } from "./item-options";
 import { OrderTracking } from "./order-tracking";
+import { useBasket } from "./use-basket";
 
 const outlineButton = "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-[#e7d9cb] px-3 py-2 text-sm font-semibold hover:bg-[#f2e6da] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9d351c]";
 
@@ -21,8 +22,7 @@ export function StorefrontApp({ branchId, initialOrder, initialSignIn }: { branc
   const [view, setView] = useState<"menu" | "orders">(initialOrder || initialSignIn ? "orders" : "menu");
   const [orderId, setOrderId] = useState(initialOrder);
   const [authMode, setAuthMode] = useState<"login" | "register" | null>(initialSignIn ? "login" : null);
-  const [selected, setSelected] = useState<ShopItem | null>(null);
-  const [basket, setBasket] = useState<BasketLine[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [postalCode, setPostalCode] = useState("");
   const [cartOpen, setCartOpen] = useState(false);
   const [basketMessage, setBasketMessage] = useState("");
@@ -31,7 +31,10 @@ export function StorefrontApp({ branchId, initialOrder, initialSignIn }: { branc
     queryKey: ["storefront", base, "menu"],
     queryFn: () => api.get<ShopMenu>(`${base}/menu`),
     enabled: view === "menu",
+    refetchInterval: 30_000,
   });
+  const { basket, saveBasket, hasUnavailableItems } = useBasket(branchId, menu.data);
+  const selected = menu.data?.categories.flatMap((category) => category.items).find((item) => item.id === selectedId);
   const account = useQuery({
     queryKey: ["storefront", base, "account"],
     queryFn: async () => {
@@ -63,7 +66,7 @@ export function StorefrontApp({ branchId, initialOrder, initialSignIn }: { branc
       queryClient.removeQueries({ queryKey: ["storefront", base, "orders"] });
       setAuthMode(null);
       selectOrder(null);
-      setBasket([]);
+      saveBasket([]);
       setPostalCode("");
     },
   });
@@ -73,7 +76,7 @@ export function StorefrontApp({ branchId, initialOrder, initialSignIn }: { branc
       request.current = { payload: "", id: "" };
       queryClient.setQueryData(["storefront", base, "order", order.id], order);
       selectOrder(order.id);
-      setBasket([]);
+      saveBasket([]);
       setCartOpen(false);
       setView("orders");
       window.scrollTo({ top: 0 });
@@ -101,27 +104,28 @@ export function StorefrontApp({ branchId, initialOrder, initialSignIn }: { branc
   }
 
   function showOrders() {
+    selectOrder(null);
     setView("orders");
     window.scrollTo({ top: 0 });
   }
 
   const totalItems = basket.reduce((sum, line) => sum + line.quantity, 0);
   function add(item: ShopItem, modifiers: Modifier[], kitchenNote?: string) {
-    const key = JSON.stringify([item.id, modifiers.map((m) => m.id), kitchenNote]);
+    const key = JSON.stringify([item.id, modifiers.map((m) => m.id).sort(), kitchenNote]);
     const existing = basket.find((line) => line.key === key);
     if (totalItems >= 60 || (existing?.quantity ?? 0) >= 20 || (!existing && basket.length >= 30)) {
       setBasketMessage("This basket has reached the order limit.");
     } else {
-      setBasket((current) => existing
-        ? current.map((line) => line.key === key ? { ...line, quantity: line.quantity + 1 } : line)
-        : [...current, { key, item, modifiers, quantity: 1, kitchenNote }]);
+      saveBasket(existing
+        ? basket.map((line) => line.key === key ? { ...line, quantity: line.quantity + 1 } : line)
+        : [...basket, { key, item, modifiers, quantity: 1, kitchenNote }]);
       setBasketMessage(`${item.name} added to your basket.`);
     }
-    setSelected(null);
+    setSelectedId(null);
   }
 
   function updateQuantity(key: string, by: number) {
-    setBasket((current) => current.map((line) => line.key === key ? { ...line, quantity: line.quantity + by } : line)
+    saveBasket(basket.map((line) => line.key === key ? { ...line, quantity: line.quantity + by } : line)
       .filter((line) => line.quantity > 0));
   }
 
@@ -140,11 +144,12 @@ export function StorefrontApp({ branchId, initialOrder, initialSignIn }: { branc
   }
 
   const catalog = menu.data;
+  const acceptingOrders = !!catalog?.acceptingOrders && !menu.isError;
   const quoteData = quote.data?.deliverable ? quote.data : null;
   const taxMode = catalog?.taxMode ?? "INCLUSIVE";
   const subtotal = subtotalOf(basket.map((line) => basketLineTotal(line, taxMode)));
   const minimum = Math.max(Number(catalog?.minOrderAmount ?? 0), quoteData?.minOrderAmount ?? 0);
-  const showCart = cartOpen || basket.length > 0;
+  const showCart = cartOpen || basket.length > 0 || hasUnavailableItems;
 
   return (
     <main className="min-h-dvh bg-[#fbf7f1] pb-20 text-[#2b211a] lg:pb-12">
@@ -211,7 +216,7 @@ export function StorefrontApp({ branchId, initialOrder, initialSignIn }: { branc
                   <h2 id="menu-title" className="font-serif text-4xl font-semibold tracking-tight">Delivery menu</h2>
                   <Link href="/shop" className="text-sm font-semibold text-[#84341d] underline underline-offset-4">Change branch</Link>
                 </div>
-                {!catalog.acceptingOrders && <p className="mt-3 rounded-xl border border-[#ead2b8] bg-[#fff1df] p-3 text-sm">Delivery checkout is currently unavailable.</p>}
+                {!acceptingOrders && <p className="mt-3 rounded-xl border border-[#ead2b8] bg-[#fff1df] p-3 text-sm">Delivery checkout is currently unavailable.</p>}
                 {catalog.sandbox && <p className="mt-3 rounded-xl border border-[#ead2b8] bg-[#fff1df] p-3 text-sm">Sandbox checkout · test payments only</p>}
                 <nav aria-label="Menu categories" className="mt-4 flex flex-wrap gap-2">
                   {catalog.categories.map((category) => <a key={category.id} href={`#category-${category.id}`} className={outlineButton}>{category.name}</a>)}
@@ -234,8 +239,8 @@ export function StorefrontApp({ branchId, initialOrder, initialSignIn }: { branc
                           </div>
                           <div className="flex shrink-0 flex-col items-end justify-between gap-2">
                             {photo && <Image src={photo} width={112} height={96} alt="" className="h-24 w-28 rounded-xl object-cover" />}
-                            <button type="button" aria-label={`Add ${item.name}`} disabled={!catalog.acceptingOrders}
-                              onClick={() => item.modifierGroups.length ? setSelected(item) : add(item, [])}
+                            <button type="button" aria-label={`Add ${item.name}`} disabled={!acceptingOrders}
+                              onClick={() => item.modifierGroups.length ? setSelectedId(item.id) : add(item, [])}
                               className="mt-auto grid size-10 place-items-center rounded-xl bg-[#f7e6d8] text-[#84341d] hover:bg-[#efd0ba] focus-visible:outline-2 focus-visible:outline-[#84341d] disabled:opacity-50">
                               <Plus className="size-5" aria-hidden="true" />
                             </button>
@@ -250,6 +255,9 @@ export function StorefrontApp({ branchId, initialOrder, initialSignIn }: { branc
               <aside id="basket" aria-labelledby="basket-title"
                 className={`self-start scroll-mt-24 rounded-2xl border border-[#e7d9cb] bg-white p-5 shadow-sm lg:sticky lg:top-24 lg:block ${showCart ? "block" : "hidden"}`}>
                 <h2 id="basket-title" className="flex items-center gap-2 text-lg font-semibold"><ShoppingBag className="size-5 text-[#84341d]" aria-hidden="true" /> Your basket</h2>
+                {hasUnavailableItems && <p role="status" className="mt-3 rounded-xl bg-[#fff1df] p-3 text-sm">
+                  Some saved items or options are unavailable. Review your basket before ordering.
+                </p>}
                 {!basket.length ? <p className="mt-5 flex items-center gap-2 text-sm text-[#645347]"><CookingPot className="size-5" aria-hidden="true" /> Add dishes from the menu to start your order.</p> : (
                   <>
                     <ul className="mt-4 grid max-h-52 gap-3 overflow-y-auto">
@@ -288,7 +296,7 @@ export function StorefrontApp({ branchId, initialOrder, initialSignIn }: { branc
                           <label>City<input name="city" autoComplete="shipping address-level2" required minLength={2} maxLength={50} className={shopInput} /></label>
                           <label>Mobile number<input name="phone" type="tel" autoComplete="tel" required pattern="(\+?880|0)1[3-9][0-9]{8}" maxLength={20} placeholder="01712345678" className={shopInput} /></label>
                           <label>Order notes <span className="text-[#645347]">(optional)</span><input name="notes" maxLength={200} className={shopInput} /></label>
-                          <button type="submit" className={shopButton} disabled={!quoteData || minimum > subtotal || !catalog.acceptingOrders || checkout.isPending}>
+                          <button type="submit" className={shopButton} disabled={!quoteData || minimum > subtotal || !acceptingOrders || checkout.isPending}>
                             {checkout.isPending ? "Saving your order…" : "Review order"} <ArrowRight className="size-4" aria-hidden="true" />
                           </button>
                         </>
@@ -306,7 +314,7 @@ export function StorefrontApp({ branchId, initialOrder, initialSignIn }: { branc
         className={`${shopButton} fixed bottom-4 left-4 right-4 z-20 shadow-md lg:hidden`}>
         <ShoppingBag className="size-4" aria-hidden="true" /> View basket · {totalItems} · {formatCurrency(subtotal)}
       </a>}
-      <Dialog open={!!selected} onOpenChange={(open) => { if (!open) setSelected(null); }}>
+      <Dialog open={!!selected && acceptingOrders} onOpenChange={(open) => { if (!open) setSelectedId(null); }}>
         <DialogContent className="sm:max-w-md">
           {selected && <ItemOptions key={selected.id} item={selected} taxMode={taxMode} onAdd={add} />}
         </DialogContent>

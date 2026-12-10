@@ -73,7 +73,7 @@ run('Rider app (e2e)', () => {
     owner = request.agent(app.getHttpServer());
     await owner
       .post('/api/v1/auth/login')
-      .send({ email: 'owner@demo.local', password: 'Password123!' })
+      .send({ email: 'admin@gmail.com', password: 'abc123' })
       .expect(201);
     locationName = (
       await prisma.branch.findUniqueOrThrow({ where: { id: BRANCH } })
@@ -91,6 +91,7 @@ run('Rider app (e2e)', () => {
         .post('/api/v1/users')
         .send({
           name: `Rider ${n} ${tag}`,
+          username: `rider-${n}-${tag}`,
           email: `rider-${n}-${tag}@demo.local`,
           phone,
           password: PIN,
