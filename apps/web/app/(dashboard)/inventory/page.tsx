@@ -70,7 +70,7 @@ function InventoryView() {
         <div>
           <h1 className="text-[32px] font-semibold tracking-tight text-foreground">Inventory</h1>
           <p className="text-sm text-muted-foreground">
-            Stock, daily production, purchasing, and food waste
+            Live kitchen stock — ingredients deduct automatically from recipes whenever an order is placed
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

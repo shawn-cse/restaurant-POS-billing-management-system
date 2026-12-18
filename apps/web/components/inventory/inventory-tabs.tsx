@@ -5,19 +5,13 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 const TABS = [
-  { label: "Stock items", href: "/inventory" },
-  { label: "Areas", href: "/inventory/areas" },
-  { label: "Stock take", href: "/inventory/stock-take" },
-  { label: "Shopping list", href: "/inventory/shopping-list" },
-  { label: "Stock journal", href: "/inventory/journal" },
-  { label: "Stock report", href: "/inventory/stock-report" },
+  { label: "Stock Items", href: "/inventory" },
   { label: "Recipes", href: "/inventory/recipes" },
-  { label: "Yield analysis", href: "/inventory/yield-analysis" },
-  { label: "Suppliers", href: "/inventory/suppliers" },
+  { label: "Shopping List", href: "/inventory/shopping-list" },
   { label: "Purchase Orders", href: "/inventory/purchase-orders" },
-  { label: "Procurement", href: "/inventory/procurement" },
-  { label: "Transfers", href: "/inventory/transfers" },
+  { label: "Suppliers", href: "/inventory/suppliers" },
   { label: "Waste", href: "/inventory/waste" },
+  { label: "Stock Report", href: "/inventory/stock-report" },
 ];
 
 export function InventoryTabs() {

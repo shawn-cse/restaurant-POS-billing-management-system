@@ -7,6 +7,7 @@ import {
 } from '@urbanbite/types';
 import { encryptSecret } from '../integration-hub/secret-box';
 import { PrismaService } from './prisma.service';
+import { seedOperationsData } from './seed-operations-data';
 
 function round2(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100;
@@ -1082,7 +1083,7 @@ export class DatabaseInitService implements OnApplicationBootstrap {
         const demoOrders = [
           {
             id: 'demo-order-takeaway-1',
-            orderNumber: 'TA-DEMO-0001',
+            orderNumber: 'UB-1001',
             paid: false,
             lines: [
               { itemId: 'demo-item-chicken-65', quantity: 1 },
@@ -1091,7 +1092,7 @@ export class DatabaseInitService implements OnApplicationBootstrap {
           },
           {
             id: 'demo-order-takeaway-2',
-            orderNumber: 'TA-DEMO-0002',
+            orderNumber: 'UB-1002',
             paid: true,
             lines: [
               { itemId: 'demo-item-butter-chicken', quantity: 1 },
@@ -1240,5 +1241,16 @@ export class DatabaseInitService implements OnApplicationBootstrap {
         },
       });
     }
+
+    // 11. Align inventory, recipes, customers, attendance, operations, marketing & accounting
+    const staffUsers = await this.prisma.user.findMany({
+      where: { restaurantId: restaurant.id, id: { not: owner.id } },
+      select: { id: true, username: true },
+    });
+    await seedOperationsData(this.prisma, {
+      branchId: branch.id,
+      ownerId: owner.id,
+      staffUsers,
+    });
   }
 }

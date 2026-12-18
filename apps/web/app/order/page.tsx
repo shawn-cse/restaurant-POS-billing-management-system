@@ -20,7 +20,7 @@ import {
   Wallet,
 } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Logo } from "@/components/layout/logo";
 import { cartLineKey, portionText, type Portion } from "@/components/pos/cart-line";
 import { ModifierPickerDialog, type PickerItem } from "@/components/pos/modifier-picker-dialog";
@@ -125,9 +125,6 @@ interface PreviewResponse {
   totalDue: number;
 }
 
-const SELF_ORDER_ID_KEY = "urbanbite.selfOrderId";
-const SELF_CUSTOMER_KEY = "urbanbite.selfCustomer";
-
 const KITCHEN_STEP_LABELS: Record<OrderStatusResponse["kitchenStatus"], string> = {
   WAITING_PAYMENT: "Waiting for online payment",
   SENT: "Order received by restaurant",
@@ -137,47 +134,16 @@ const KITCHEN_STEP_LABELS: Record<OrderStatusResponse["kitchenStatus"], string> 
   SERVED: "Served — enjoy your meal!",
 };
 
-const emptySubscribe = () => () => {};
-function readStoredOrderId() {
-  try {
-    return sessionStorage.getItem(SELF_ORDER_ID_KEY);
-  } catch {
-    return null;
-  }
-}
-function readStoredCustomerRaw() {
-  try {
-    return localStorage.getItem(SELF_CUSTOMER_KEY) ?? "";
-  } catch {
-    return "";
-  }
-}
-
 export default function CustomerSelfOrderPage() {
   const queryClient = useQueryClient();
   const [activeCategoryId, setActiveCategoryId] = useState<string>("all");
   const [search, setSearch] = useState("");
   const [vegOnly, setVegOnly] = useState(false);
 
-  const storedCustomerRaw = useSyncExternalStore(emptySubscribe, readStoredCustomerRaw, () => "");
-  const storedCustomer = useMemo(() => {
-    if (!storedCustomerRaw) return { name: "", phone: "" };
-    try {
-      const parsed = JSON.parse(storedCustomerRaw) as { name?: string; phone?: string };
-      return { name: parsed.name ?? "", phone: parsed.phone ?? "" };
-    } catch {
-      return { name: "", phone: "" };
-    }
-  }, [storedCustomerRaw]);
-
-  const storedOrderId = useSyncExternalStore(emptySubscribe, readStoredOrderId, () => null);
-
   const [orderType, setOrderType] = useState<"DINE_IN" | "TAKEAWAY">("DINE_IN");
   const [tableId, setTableId] = useState("");
-  const [customerNameOverride, setCustomerName] = useState<string | null>(null);
-  const [customerPhoneOverride, setCustomerPhone] = useState<string | null>(null);
-  const customerName = customerNameOverride ?? storedCustomer.name;
-  const customerPhone = customerPhoneOverride ?? storedCustomer.phone;
+  const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
   const [notes, setNotes] = useState("");
   const [payChoice, setPayChoice] = useState<"CASH" | "ONLINE">("CASH");
 
@@ -191,8 +157,7 @@ export default function CustomerSelfOrderPage() {
 
   const [formError, setFormError] = useState<string | null>(null);
   const [payError, setPayError] = useState<string | null>(null);
-  const [orderIdOverride, setActiveOrderId] = useState<string | null | undefined>(undefined);
-  const activeOrderId = orderIdOverride !== undefined ? orderIdOverride : storedOrderId;
+  const [activeOrderId, setActiveOrderId] = useState<string | null>(null);
 
   const attemptRef = useRef<{ sig: string; key: string } | null>(null);
 
@@ -409,16 +374,10 @@ export default function CustomerSelfOrderPage() {
       attemptRef.current = null;
       vibrateSuccess();
       playSuccessChime();
-      try {
-        sessionStorage.setItem(SELF_ORDER_ID_KEY, order.id);
-        localStorage.setItem(
-          SELF_CUSTOMER_KEY,
-          JSON.stringify({ name: customerName.trim(), phone: customerPhone.trim() }),
-        );
-      } catch {
-        /* storage blocked */
-      }
       setActiveOrderId(order.id);
+      setCustomerName("");
+      setCustomerPhone("");
+      setNotes("");
       setCart([]);
       setAppliedCoupon("");
       setCouponInput("");
@@ -440,12 +399,10 @@ export default function CustomerSelfOrderPage() {
   });
 
   const startAnotherOrder = () => {
-    try {
-      sessionStorage.removeItem(SELF_ORDER_ID_KEY);
-    } catch {
-      /* ignore */
-    }
     setActiveOrderId(null);
+    setCustomerName("");
+    setCustomerPhone("");
+    setNotes("");
     setPayError(null);
     setFormError(null);
   };
@@ -670,8 +627,20 @@ export default function CustomerSelfOrderPage() {
         </div>
       )}
 
-      {/* Customer Name & Phone */}
+      {/* Customer Name first, then Phone */}
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-1">
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="cust-name" className="text-xs">
+            Customer Name *
+          </Label>
+          <Input
+            id="cust-name"
+            placeholder="e.g. Asif"
+            value={customerName}
+            onChange={(e) => setCustomerName(e.target.value)}
+            className="h-9 text-sm"
+          />
+        </div>
         <div className="flex flex-col gap-1">
           <Label htmlFor="cust-phone" className="text-xs">
             Phone Number *
@@ -683,18 +652,6 @@ export default function CustomerSelfOrderPage() {
             placeholder="e.g. 01712345678"
             value={customerPhone}
             onChange={(e) => setCustomerPhone(e.target.value)}
-            className="h-9 text-sm"
-          />
-        </div>
-        <div className="flex flex-col gap-1">
-          <Label htmlFor="cust-name" className="text-xs">
-            Your Name *
-          </Label>
-          <Input
-            id="cust-name"
-            placeholder="e.g. Asif"
-            value={customerName}
-            onChange={(e) => setCustomerName(e.target.value)}
             className="h-9 text-sm"
           />
         </div>
@@ -928,7 +885,7 @@ export default function CustomerSelfOrderPage() {
       <div className="mx-auto grid w-full max-w-7xl flex-1 grid-cols-1 gap-6 px-4 py-5 pb-24 lg:grid-cols-[1fr_380px] lg:pb-6">
         {/* Menu Side */}
         <div className="flex min-w-0 flex-col gap-4">
-          {/* Search + Veg Filter */}
+          {/* Search + Mobile Category Select + Veg Filter */}
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative min-w-[200px] flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -939,6 +896,23 @@ export default function CustomerSelfOrderPage() {
                 className="h-10 pl-9"
               />
             </div>
+            {catalog && (
+              <select
+                aria-label="Filter by category"
+                value={activeCategoryId}
+                onChange={(e) => setActiveCategoryId(e.target.value)}
+                className="h-10 rounded-xl border border-border bg-card px-3 text-xs font-medium text-foreground lg:hidden"
+              >
+                <option value="all">
+                  All Categories ({catalog.categories.reduce((s, c) => s + c.items.length, 0)})
+                </option>
+                {catalog.categories.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.name} ({cat.items.length})
+                  </option>
+                ))}
+              </select>
+            )}
             <button
               type="button"
               onClick={() => setVegOnly((v) => !v)}
@@ -954,42 +928,53 @@ export default function CustomerSelfOrderPage() {
             </button>
           </div>
 
-          {/* Categories */}
-          {catalog && (
-            <div className="flex gap-2 overflow-x-auto pb-1">
-              <button
-                type="button"
-                onClick={() => setActiveCategoryId("all")}
-                className={cn(
-                  "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors",
-                  activeCategoryId === "all"
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-border text-muted-foreground hover:bg-secondary",
-                )}
-              >
-                All ({catalog.categories.reduce((s, c) => s + c.items.length, 0)})
-              </button>
-              {catalog.categories.map((cat) => (
+          <div className="flex min-h-0 flex-1 gap-5">
+            {/* POS-Style Clean Category Sidebar on Desktop */}
+            {catalog && (
+              <aside className="hidden w-52 shrink-0 flex-col gap-1 border-r border-border pr-3 lg:flex">
                 <button
-                  key={cat.id}
                   type="button"
-                  onClick={() => setActiveCategoryId(cat.id)}
+                  onClick={() => setActiveCategoryId("all")}
                   className={cn(
-                    "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors",
-                    activeCategoryId === cat.id
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : "border-border text-muted-foreground hover:bg-secondary",
+                    "flex items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition-colors",
+                    activeCategoryId === "all"
+                      ? "bg-primary font-semibold text-primary-foreground shadow-xs"
+                      : "font-medium text-foreground hover:bg-secondary",
                   )}
                 >
-                  {cat.name} ({cat.items.length})
+                  <span>All Menu</span>
+                  <span className="text-xs opacity-80">
+                    {catalog.categories.reduce((s, c) => s + c.items.length, 0)}
+                  </span>
                 </button>
-              ))}
-            </div>
-          )}
+                {catalog.categories.map((cat) => {
+                  const active = activeCategoryId === cat.id;
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => setActiveCategoryId(cat.id)}
+                      className={cn(
+                        "flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors",
+                        active
+                          ? "bg-primary font-semibold text-primary-foreground shadow-xs"
+                          : "font-medium text-foreground hover:bg-secondary",
+                      )}
+                    >
+                      <span className="leading-snug">{cat.name}</span>
+                      <span className={cn("shrink-0 text-xs tabular-nums", active ? "opacity-80" : "text-muted-foreground")}>
+                        {cat.items.length}
+                      </span>
+                    </button>
+                  );
+                })}
+              </aside>
+            )}
 
-          {/* Product Grid */}
+            {/* Product Grid */}
+            <div className="min-w-0 flex-1">
           {catalogQuery.isLoading ? (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {Array.from({ length: 9 }).map((_, i) => (
                 <Skeleton key={i} className="h-32 rounded-2xl" />
               ))}
@@ -1005,7 +990,7 @@ export default function CustomerSelfOrderPage() {
               No food items match your filter.
             </Card>
           ) : (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-2 2xl:grid-cols-3">
               {visibleItems.map((item) => {
                 const qty = cart
                   .filter((l) => l.menuItemId === item.id)
@@ -1025,19 +1010,19 @@ export default function CustomerSelfOrderPage() {
                         />
                       )}
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-start gap-1.5">
                           <span
                             className={cn(
-                              "h-2.5 w-2.5 shrink-0 rounded-full",
+                              "mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full",
                               item.isVeg ? "bg-success" : "bg-destructive",
                             )}
                             title={item.isVeg ? "Vegetarian" : "Non-vegetarian"}
                           />
-                          <h3 className="truncate text-sm font-semibold text-foreground">
+                          <h3 className="text-sm font-semibold leading-snug text-foreground">
                             {item.name}
                           </h3>
                         </div>
-                        <p className="text-[11px] text-muted-foreground">{item.categoryName}</p>
+                        <p className="mt-0.5 text-[11px] text-muted-foreground">{item.categoryName}</p>
                         {item.description && (
                           <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
                             {item.description}
@@ -1099,6 +1084,8 @@ export default function CustomerSelfOrderPage() {
               })}
             </div>
           )}
+            </div>
+          </div>
         </div>
 
         {/* Desktop Cart & Checkout Sidebar */}

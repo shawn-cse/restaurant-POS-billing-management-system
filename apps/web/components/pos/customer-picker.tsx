@@ -76,8 +76,23 @@ export function CustomerPicker({
       {onDraftChange ? (
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <div className="flex flex-col gap-1">
+            <Label htmlFor="pos-cust-name" className="text-xs text-muted-foreground">
+              Customer name
+            </Label>
+            <div className="flex gap-1.5">
+              <Input
+                id="pos-cust-name"
+                placeholder="Customer name"
+                value={draft?.name ?? ""}
+                onChange={(e) => onDraftChange({ phone: draft?.phone ?? "", name: e.target.value })}
+                className="h-9 flex-1"
+              />
+              <AddCustomerDialog branchId={branchId} onCreated={(c) => onSelect(c)} />
+            </div>
+          </div>
+          <div className="flex flex-col gap-1">
             <Label htmlFor="pos-cust-phone" className="flex items-center gap-1 text-xs text-muted-foreground">
-              <Phone className="h-3 w-3" /> Customer phone (identity)
+              <Phone className="h-3 w-3" /> Customer phone
             </Label>
             <Input
               id="pos-cust-phone"
@@ -87,21 +102,6 @@ export function CustomerPicker({
               onChange={(e) => onDraftChange({ phone: e.target.value, name: draft?.name ?? "" })}
               className="h-9"
             />
-          </div>
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="pos-cust-name" className="text-xs text-muted-foreground">
-              Customer name
-            </Label>
-            <div className="flex gap-1.5">
-              <Input
-                id="pos-cust-name"
-                placeholder="Updates existing profile by phone"
-                value={draft?.name ?? ""}
-                onChange={(e) => onDraftChange({ phone: draft?.phone ?? "", name: e.target.value })}
-                className="h-9 flex-1"
-              />
-              <AddCustomerDialog branchId={branchId} onCreated={(c) => onSelect(c)} />
-            </div>
           </div>
         </div>
       ) : (

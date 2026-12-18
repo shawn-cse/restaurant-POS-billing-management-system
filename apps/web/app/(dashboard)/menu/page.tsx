@@ -1,6 +1,6 @@
 "use client";
 
-import { EyeOff, Layers, Leaf, Pencil, Trash2 } from "lucide-react";
+import { EyeOff, Layers, Leaf, Pencil, Search, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "@/lib/toast";
 import { AddCategoryDialog } from "@/components/menu/add-category-dialog";
@@ -11,6 +11,7 @@ import { ComboComponentsDialog } from "@/components/menu/combo-components-dialog
 import { EditCategoryDialog } from "@/components/menu/edit-category-dialog";
 import { EditItemDialog } from "@/components/menu/edit-item-dialog";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { UploadImage } from "@/components/ui/upload-image";
 import { Button } from "@/components/ui/button";
 import { ResponsiveTabs } from "@/components/ui/nav-picker";
@@ -45,8 +46,12 @@ export default function MenuPage() {
   const canManage = hasPermission(me?.user, "menu.manage");
   const { data: categories, isLoading: categoriesLoading } = useCategories(branchId);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | undefined>(undefined);
-  const { data: items, isLoading: itemsLoading } = useMenuItems(branchId, selectedCategoryId);
+  const [itemSearch, setItemSearch] = useState("");
+  const { data: rawItems, isLoading: itemsLoading } = useMenuItems(branchId, selectedCategoryId);
   const { data: allItems } = useMenuItems(branchId);
+  const items = rawItems?.filter((i) =>
+    !itemSearch.trim() || i.name.toLowerCase().includes(itemSearch.trim().toLowerCase()),
+  );
   const deleteItem = useDeleteMenuItem(branchId);
   const deleteCategory = useDeleteCategory(branchId);
   const [comboItem, setComboItem] = useState<MenuItem | null>(null);
@@ -195,15 +200,33 @@ export default function MenuPage() {
         </Card>
 
         <Card className="flex flex-col gap-4 p-4 sm:p-6">
-          <div className="flex items-center justify-between">
-            <h2 className="text-[18px] font-medium text-foreground">Items</h2>
-            {canManage && (
-              <div className="flex flex-wrap items-center gap-2">
-                <BulkPriceDialog branchId={branchId} categories={categories ?? []} />
-                <ImportCsvDialog kind="menu" branchId={branchId} />
-                <AddItemDialog branchId={branchId} categories={categories ?? []} />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <h2 className="text-[18px] font-medium text-foreground">
+                {selectedCategory ? selectedCategory.name : "All Menu Items"}
+              </h2>
+              {items && (
+                <span className="text-xs text-muted-foreground">({items.length})</span>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative w-48 sm:w-56">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  placeholder="Search food item…"
+                  value={itemSearch}
+                  onChange={(e) => setItemSearch(e.target.value)}
+                  className="h-9 pl-8 text-xs"
+                />
               </div>
-            )}
+              {canManage && (
+                <>
+                  <BulkPriceDialog branchId={branchId} categories={categories ?? []} />
+                  <ImportCsvDialog kind="menu" branchId={branchId} />
+                  <AddItemDialog branchId={branchId} categories={categories ?? []} />
+                </>
+              )}
+            </div>
           </div>
 
           {itemsLoading ? (

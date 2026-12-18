@@ -56,42 +56,41 @@ export default function KdsPage() {
   const pendingOrders = incoming.data ?? [];
 
   return (
-    <div className="flex h-[calc(100dvh-10rem)] flex-col gap-4 overflow-hidden lg:h-[calc(100dvh-8rem)]">
-      <div>
-        <h1 className="text-2xl font-semibold sm:text-[32px] tracking-tight text-foreground">
-          Kitchen Display
-        </h1>
-        <p className="text-sm text-muted-foreground">Live order tickets by station</p>
+    <div className="flex h-[calc(100dvh-9rem)] flex-col gap-3 overflow-hidden lg:h-[calc(100dvh-7.5rem)]">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-[28px]">
+            Kitchen Display
+          </h1>
+          <p className="text-xs text-muted-foreground">
+            Live kitchen order tickets ({shown.length} active)
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {stations && stations.length > 1 && (
+            <div role="group" aria-label="Station" className="flex flex-wrap gap-1.5">
+              {[{ id: "", name: "All stations" }, ...stations].map((s) => (
+                <button
+                  key={s.id || "all"}
+                  type="button"
+                  aria-pressed={s.id === activeStation}
+                  onClick={() => pref.choose(s.id)}
+                  className={cn(
+                    "h-9 rounded-full border px-3.5 text-xs font-medium transition-colors",
+                    s.id === activeStation
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border text-muted-foreground hover:bg-secondary",
+                  )}
+                >
+                  {s.name}
+                </button>
+              ))}
+            </div>
+          )}
+          <LiveStatus />
+        </div>
       </div>
 
-      <LiveStatus />
-
-      {stations && stations.length > 0 && (
-        <div role="group" aria-label="Station" className="flex flex-wrap gap-2">
-          {[{ id: "", name: "All stations" }, ...stations].map((s) => (
-            <button
-              key={s.id || "all"}
-              type="button"
-              aria-pressed={s.id === activeStation}
-              onClick={() => pref.choose(s.id)}
-              className={cn(
-                "min-h-11 rounded-full border px-4 text-sm font-medium transition-colors",
-                s.id === activeStation
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border text-muted-foreground hover:bg-secondary",
-              )}
-            >
-              {s.name}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {stale && (
-        <p role="status" className="text-xs text-warning">
-          The station saved on this screen no longer exists, so all stations are shown. Pick a station to pin it.
-        </p>
-      )}
       {pref.saveFailed && (
         <p role="alert" className="text-xs text-destructive">
           This browser blocked saving the choice, so it will reset when the page reloads.

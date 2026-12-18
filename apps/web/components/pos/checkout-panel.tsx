@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { QueryError } from "@/components/ui/query-error";
-import { OnlinePayment } from "@/components/pos/online-payment";
 import { PaymentMethodButtons } from "@/components/pos/payment-method-buttons";
 import { CustomerPicker, type CustomerDraft } from "@/components/pos/customer-picker";
 import type { Customer } from "@/hooks/use-customers";
@@ -38,7 +37,7 @@ import { canPrintOnDevice } from "@/lib/device-print";
 import { openKotPrint, openReceiptPrint } from "@/lib/print";
 import { round2 } from "@/lib/pricing-preview";
 
-const METHODS: PaymentMethodDto[] = ["CASH", "CARD", "UPI", "OTHER"];
+const METHODS: PaymentMethodDto[] = ["CASH", "CARD", "BANK_TRANSFER", "OTHER"];
 
 const KITCHEN_LABEL: Record<string, string> = {
   NEW: "Waiting for the kitchen",
@@ -662,14 +661,6 @@ export function CheckoutPanel({
                 </p>
               )}
             </div>
-          )}
-
-          {remainingDue > 0 && (
-            <OnlinePayment
-              orderId={order.id}
-              branchId={branchId}
-              customerPhone={customer?.phone || customerDraft.phone.trim() || undefined}
-            />
           )}
 
           <div className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2">

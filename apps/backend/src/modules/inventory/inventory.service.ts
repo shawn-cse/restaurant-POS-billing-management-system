@@ -275,6 +275,7 @@ export class InventoryService {
     userId: string,
     orderId: string,
     lines: { menuItemId: string; quantity: number }[],
+    note = 'Order checkout',
   ): Promise<{ skipped: StockPlan['skipped'] }> {
     if (lines.length === 0) return { skipped: [] };
     const already = await tx.stockMovement.count({
@@ -282,6 +283,19 @@ export class InventoryService {
     });
     if (already > 0) return { skipped: [] };
 
+    return this.deductLines(tx, branchId, userId, orderId, lines, note);
+  }
+
+  /** Consumes recipe/direct stock for explicit order lines without resetting previous order movements. */
+  async deductLines(
+    tx: Tx,
+    branchId: string,
+    userId: string,
+    orderId: string,
+    lines: { menuItemId: string; quantity: number }[],
+    note = 'Order placed',
+  ): Promise<{ skipped: StockPlan['skipped'] }> {
+    if (lines.length === 0) return { skipped: [] };
     const plan = await this.planFor(tx, lines);
     for (const [ingredientId, quantity] of plan.needs) {
       if (quantity <= 0) continue;
@@ -292,7 +306,7 @@ export class InventoryService {
         quantity,
         {
           type: 'CONSUMPTION',
-          note: 'Order checkout',
+          note,
           userId,
           allowNegative: true,
           orderId,
@@ -300,6 +314,36 @@ export class InventoryService {
       );
     }
     return { skipped: plan.skipped };
+  }
+
+  /** Reverses CONSUMPTION movements if an order is cancelled before kitchen prep starts. */
+  async restoreOrderConsumption(
+    tx: Tx,
+    branchId: string,
+    userId: string,
+    orderId: string,
+  ): Promise<{ restored: number }> {
+    const alreadyReversed = await tx.stockMovement.count({
+      where: { orderId, type: 'REVERSAL' },
+    });
+    if (alreadyReversed > 0) return { restored: 0 };
+
+    const consumed = await tx.stockMovement.findMany({
+      where: { orderId, type: 'CONSUMPTION' },
+    });
+    let restored = 0;
+    for (const m of consumed) {
+      const qty = Math.abs(Number(m.quantity));
+      if (qty <= 0) continue;
+      restored += await this.stockService.restoreStock(
+        tx,
+        branchId,
+        m.ingredientId,
+        qty,
+        { userId, orderId, note: 'Order cancelled before preparation' },
+      );
+    }
+    return { restored };
   }
 
   // Puts physically returned units back in stock (compensating REVERSAL

@@ -1,19 +1,16 @@
 "use client";
 
-import { ArrowLeft, CheckCircle2, Clock, FlaskConical, XCircle } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Clock, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 
 type State = "CREATED" | "SUCCEEDED" | "FAILED" | "EXPIRED" | "NEEDS_REVIEW" | "UNKNOWN";
 
-// Where a customer lands after the provider's payment page. This page is a
-// courtesy: it asks UrbanBite's server for the status, and the server asks
-// the provider. Nothing here (or in the URL) can mark anything as paid.
+// Where a customer lands after the provider's payment page.
 function Return() {
   const gp = useSearchParams().get("gp");
   const [state, setState] = useState<State>("CREATED");
-  const [test, setTest] = useState(false);
   const [orderNumber, setOrderNumber] = useState<string | null>(null);
 
   useEffect(() => {
@@ -26,12 +23,10 @@ function Return() {
         if (!r.ok) throw new Error();
         const j = (await r.json()) as {
           status: State;
-          test: boolean;
           orderNumber?: string | null;
         };
         if (stop) return;
         setState(j.status);
-        setTest(j.test);
         if (j.orderNumber) setOrderNumber(j.orderNumber);
         if (j.status !== "CREATED" && j.status !== "NEEDS_REVIEW") return;
       } catch {
@@ -48,32 +43,24 @@ function Return() {
 
   const view =
     state === "SUCCEEDED"
-      ? test
-        ? {
-            Icon: FlaskConical,
-            title: "Sandbox payment confirmed",
-            body: orderNumber
-              ? `Order ${orderNumber} has been marked paid in Sandbox mode and sent to the kitchen.`
-              : "Your sandbox test payment succeeded and no real money moved.",
-          }
-        : {
-            Icon: CheckCircle2,
-            title: "Thank you — payment received",
-            body: orderNumber
-              ? `Order ${orderNumber} is paid and sent to the kitchen.`
-              : "You can return to the restaurant order page. The kitchen has been notified.",
-          }
+      ? {
+          Icon: CheckCircle2,
+          title: "Payment received",
+          body: orderNumber
+            ? `Order #${orderNumber} is paid and sent to the kitchen.`
+            : "Your payment is confirmed and your order has been sent to the kitchen.",
+        }
       : state === "FAILED" || state === "EXPIRED"
         ? {
             Icon: XCircle,
             title: "Payment was not completed",
-            body: "The online payment did not finish or the gateway was unavailable. You can retry or switch to Cash at Counter / Waiter on the order page.",
+            body: "Online payment did not complete or the gateway was unavailable. Please pay cash at the counter or retry.",
           }
         : state === "UNKNOWN" || !gp
           ? {
               Icon: XCircle,
               title: "We could not find this payment",
-              body: "Please check with the cashier or return to the order page to pay in cash at the counter.",
+              body: "Please check with the cashier or return to the order page to pay cash at the counter.",
             }
           : {
               Icon: Clock,

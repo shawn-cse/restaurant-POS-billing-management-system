@@ -28,25 +28,25 @@ export function LiveStatus() {
         {!muted && !unlocked && (
           <Button
             type="button"
-            className="h-11"
+            className="h-9 text-xs"
             onClick={() => {
               void unlockAudio().then((ok) => ok && playNotificationFeedback());
             }}
           >
-            <Volume2 className="h-4 w-4" aria-hidden />
-            Tap to turn on new-ticket sound
+            <Volume2 className="h-3.5 w-3.5" aria-hidden />
+            Enable sound
           </Button>
         )}
         <Button
           type="button"
           variant="outline"
-          className="h-11"
+          className="h-9 text-xs"
           aria-pressed={muted}
           onClick={toggleMute}
           title="Per-device setting"
         >
-          {muted ? <VolumeX className="h-4 w-4" aria-hidden /> : <Volume2 className="h-4 w-4" aria-hidden />}
-          {muted ? "Sound off" : "Sound on"}
+          {muted ? <VolumeX className="h-3.5 w-3.5" aria-hidden /> : <Volume2 className="h-3.5 w-3.5" aria-hidden />}
+          {muted ? "Muted" : "Sound on"}
         </Button>
       </div>
     </div>

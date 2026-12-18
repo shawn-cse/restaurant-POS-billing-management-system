@@ -478,6 +478,19 @@ export class OrdersService {
         !options.historical
       ) {
         await this.generateKots(tx, created.id, branchId, created.items);
+        if (typeof this.inventory?.deductForOrder === 'function') {
+          await this.inventory.deductForOrder(
+            tx,
+            branchId,
+            userId,
+            created.id,
+            created.items.map((item) => ({
+              menuItemId: item.menuItemId,
+              quantity: item.quantity,
+            })),
+            'Order placed',
+          );
+        }
       }
 
       return created;
@@ -642,8 +655,25 @@ export class OrdersService {
       });
 
       // An order still waiting for its online payment sends nothing to the kitchen, including extra rounds.
-      if (!order.heldForPayment)
+      if (!order.heldForPayment) {
         await this.generateKots(tx, orderId, branchId, newItems);
+        if (
+          order.acceptance !== 'PENDING' &&
+          typeof this.inventory?.deductLines === 'function'
+        ) {
+          await this.inventory.deductLines(
+            tx,
+            branchId,
+            order.createdById,
+            orderId,
+            newItems.map((item) => ({
+              menuItemId: item.menuItemId,
+              quantity: item.quantity,
+            })),
+            'Order items added',
+          );
+        }
+      }
 
       return result;
     });
@@ -718,6 +748,19 @@ export class OrdersService {
       });
       if (flipped.count === 0) return false;
       await this.generateKots(tx, orderId, branchId, order.items);
+      if (typeof this.inventory?.deductForOrder === 'function') {
+        await this.inventory.deductForOrder(
+          tx,
+          branchId,
+          order.createdById,
+          orderId,
+          order.items.map((item) => ({
+            menuItemId: item.menuItemId,
+            quantity: item.quantity,
+          })),
+          'Order released',
+        );
+      }
       return true;
     });
     if (!released) return false;
@@ -782,6 +825,19 @@ export class OrdersService {
       }
       if (!order.heldForPayment && !this.isDeferred(order.scheduledFor ?? undefined)) {
         await this.generateKots(tx, orderId, branchId, order.items);
+        if (typeof this.inventory?.deductForOrder === 'function') {
+          await this.inventory.deductForOrder(
+            tx,
+            branchId,
+            userId,
+            orderId,
+            order.items.map((item) => ({
+              menuItemId: item.menuItemId,
+              quantity: item.quantity,
+            })),
+            'Order accepted',
+          );
+        }
       }
     });
     this.realtime.emitToBranch(branchId, 'order.updated', {
@@ -1066,6 +1122,12 @@ export class OrdersService {
         },
         data: { status: 'CANCELLED' },
       });
+      if (
+        !alreadyStarted &&
+        typeof this.inventory?.restoreOrderConsumption === 'function'
+      ) {
+        await this.inventory.restoreOrderConsumption(tx, branchId, userId, orderId);
+      }
       await this.releaseTableIfIdle(tx, order.tableId, orderId);
     });
 

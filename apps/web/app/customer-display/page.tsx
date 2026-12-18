@@ -98,48 +98,46 @@ function Welcome({
   const orderUrl = origin ? `${origin}/order` : "";
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-between gap-6 py-2">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-5">
-        <div>
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
-              {board?.restaurantName ?? "UrbanBite"}
-            </h1>
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${
-                connectionState === "live"
-                  ? "border-success/40 bg-success/10 text-success"
-                  : connectionState === "offline"
-                    ? "border-warning/40 bg-warning/10 text-warning"
-                    : "border-border bg-secondary text-muted-foreground"
-              }`}
-            >
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  connectionState === "live"
-                    ? "bg-success"
-                    : connectionState === "offline"
-                      ? "bg-warning"
-                      : "bg-muted-foreground"
-                }`}
-              />
-              {connectionState === "live"
-                ? "Live Status"
-                : connectionState === "offline"
-                  ? "Waiting for backend API"
-                  : "Connecting…"}
-            </span>
-          </div>
-          <p className="mt-1 text-lg text-muted-foreground">
+    <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 py-1">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+            {board?.restaurantName ?? "UrbanBite"}
+          </h1>
+          <span className="text-sm text-muted-foreground">
             {board?.address ?? "Road No 123, Dhaka"}
-          </p>
+          </span>
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${
+              connectionState === "live"
+                ? "border-success/40 bg-success/10 text-success"
+                : connectionState === "offline"
+                  ? "border-warning/40 bg-warning/10 text-warning"
+                  : "border-border bg-secondary text-muted-foreground"
+            }`}
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                connectionState === "live"
+                  ? "bg-success"
+                  : connectionState === "offline"
+                    ? "bg-warning"
+                    : "bg-muted-foreground"
+              }`}
+            />
+            {connectionState === "live"
+              ? "Live"
+              : connectionState === "offline"
+                ? "Reconnecting"
+                : "Connecting…"}
+          </span>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2">
           <Link
             href="/order"
             className="inline-flex h-9 items-center rounded-lg bg-primary px-3.5 text-xs font-medium text-primary-foreground hover:opacity-95"
           >
-            Self-Order Food
+            Order Food
           </Link>
           <Link
             href="/"
@@ -150,20 +148,27 @@ function Welcome({
         </div>
       </div>
 
-      <div className="grid flex-1 grid-cols-1 gap-6 lg:grid-cols-[1fr_1fr_300px]">
-        <section className="flex flex-col rounded-3xl border border-border bg-card p-6">
-          <h2 className="mb-4 text-xl font-semibold text-warning">Preparing</h2>
+      <div className="grid flex-1 grid-cols-1 gap-4 lg:grid-cols-[1fr_1fr_270px]">
+        <section className="flex flex-col rounded-2xl border border-border bg-card p-5">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-lg font-semibold text-warning">Preparing</h2>
+            <span className="rounded-full bg-warning/10 px-2 py-0.5 text-xs font-medium text-warning">
+              {board?.preparing.length ?? 0}
+            </span>
+          </div>
           {board && board.preparing.length > 0 ? (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               {board.preparing.map((o) => (
                 <div
                   key={o.orderNumber}
-                  className="rounded-2xl border border-border bg-secondary/40 px-4 py-3 text-center"
+                  className="flex items-center justify-between gap-2 rounded-xl border border-border bg-secondary/40 px-3.5 py-2.5"
                 >
-                  <p className="text-2xl font-bold tabular-nums">#{o.orderNumber}</p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
+                  <span className="whitespace-nowrap text-base font-bold tabular-nums text-foreground">
+                    #{o.orderNumber}
+                  </span>
+                  <span className="truncate text-xs font-medium text-muted-foreground">
                     {o.tableName ?? o.type.replaceAll("_", " ")}
-                  </p>
+                  </span>
                 </div>
               ))}
             </div>
@@ -172,19 +177,26 @@ function Welcome({
           )}
         </section>
 
-        <section className="flex flex-col rounded-3xl border border-success/40 bg-success/5 p-6">
-          <h2 className="mb-4 text-xl font-semibold text-success">Ready for Pickup / Serving</h2>
+        <section className="flex flex-col rounded-2xl border border-success/40 bg-success/5 p-5">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-lg font-semibold text-success">Ready to Collect</h2>
+            <span className="rounded-full bg-success/15 px-2 py-0.5 text-xs font-medium text-success">
+              {board?.ready.length ?? 0}
+            </span>
+          </div>
           {board && board.ready.length > 0 ? (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               {board.ready.map((o) => (
                 <div
                   key={o.orderNumber}
-                  className="rounded-2xl border border-success/40 bg-success/15 px-4 py-3 text-center"
+                  className="flex items-center justify-between gap-2 rounded-xl border border-success/40 bg-success/15 px-3.5 py-2.5"
                 >
-                  <p className="text-2xl font-bold tabular-nums text-success">#{o.orderNumber}</p>
-                  <p className="mt-0.5 text-xs text-foreground/80">
+                  <span className="whitespace-nowrap text-base font-bold tabular-nums text-success">
+                    #{o.orderNumber}
+                  </span>
+                  <span className="truncate text-xs font-medium text-foreground/80">
                     {o.tableName ?? o.type.replaceAll("_", " ")}
-                  </p>
+                  </span>
                 </div>
               ))}
             </div>
@@ -193,25 +205,25 @@ function Welcome({
           )}
         </section>
 
-        <aside className="flex flex-col items-center justify-center gap-4 rounded-3xl border border-border bg-card p-6 text-center">
-          <p className="text-sm font-semibold uppercase tracking-wide text-primary">
+        <aside className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-border bg-card p-5 text-center">
+          <p className="text-xs font-semibold uppercase tracking-wide text-primary">
             Order From Your Phone
           </p>
           {orderUrl ? (
-            <div className="rounded-2xl bg-white p-4 shadow-sm">
-              <QRCodeSVG value={orderUrl} size={180} level="M" marginSize={1} />
+            <div className="rounded-xl border border-border bg-white p-3 shadow-xs">
+              <QRCodeSVG value={orderUrl} size={156} level="M" marginSize={1} />
             </div>
           ) : (
-            <div className="h-[212px] w-[212px] rounded-2xl bg-secondary" />
+            <div className="h-[180px] w-[180px] rounded-xl bg-secondary" />
           )}
           <div>
-            <p className="text-sm font-medium text-foreground">Scan QR or visit</p>
-            <p className="mt-1 break-all font-mono text-xs text-muted-foreground">
+            <p className="text-xs font-medium text-foreground">Scan QR or visit</p>
+            <p className="mt-0.5 break-all font-mono text-[11px] text-muted-foreground">
               {orderUrl || "/order"}
             </p>
           </div>
-          <p className="text-xs text-muted-foreground">
-            Dine-in &amp; Takeaway · Pay Online or Cash at Counter
+          <p className="text-[11px] text-muted-foreground">
+            Dine-in &amp; Takeaway · Online Pay or Cash
           </p>
         </aside>
       </div>

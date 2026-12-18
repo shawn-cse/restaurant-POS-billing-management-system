@@ -5,6 +5,7 @@ import {
   PERMISSIONS,
   STAFF_ROLES,
 } from '@urbanbite/types';
+import { seedOperationsData } from '../src/prisma/seed-operations-data';
 
 // Deliberately not imported from src/modules/orders/pricing — the runtime
 // image only ships apps/backend/dist + prisma, so `src/` doesn't exist to
@@ -1015,7 +1016,7 @@ async function main() {
   }[] = [
     {
       id: 'demo-order-takeaway-1',
-      orderNumber: 'TA-DEMO-0001',
+      orderNumber: 'UB-1001',
       paid: false,
       lines: [
         { itemId: 'demo-item-chicken-65', quantity: 1 },
@@ -1024,7 +1025,7 @@ async function main() {
     },
     {
       id: 'demo-order-takeaway-2',
-      orderNumber: 'TA-DEMO-0002',
+      orderNumber: 'UB-1002',
       paid: true,
       lines: [
         { itemId: 'demo-item-butter-chicken', quantity: 1 },
@@ -1115,6 +1116,17 @@ async function main() {
       }
     }
   }
+
+  console.log('Seeding inventory, recipes, attendance, operations, marketing & accounting...');
+  const staffUsers = await prisma.user.findMany({
+    where: { restaurantId: restaurant.id, id: { not: owner.id } },
+    select: { id: true, username: true },
+  });
+  await seedOperationsData(prisma, {
+    branchId: branch.id,
+    ownerId: owner.id,
+    staffUsers,
+  });
 
   console.log('Seed complete.');
 }
