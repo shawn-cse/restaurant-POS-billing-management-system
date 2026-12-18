@@ -26,7 +26,7 @@ export class KdsService {
   async listActiveTickets(branchId: string, stationId?: string) {
     return this.prisma.kot.findMany({
       where: {
-        order: { branchId },
+        order: { branchId, heldForPayment: false },
         status: { notIn: ['SERVED', 'CANCELLED', 'REJECTED'] },
         ...(stationId ? { OR: [{ stationId }, { stationId: null }] } : {}),
       },
@@ -67,6 +67,7 @@ export class KdsService {
         orderNumber: true,
         type: true,
         channel: true,
+        payIntent: true,
         guestName: true,
         notes: true,
         createdAt: true,

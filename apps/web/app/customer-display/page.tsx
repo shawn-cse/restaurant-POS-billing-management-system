@@ -1,6 +1,7 @@
 "use client";
 
 import { type AdItem, screenFor } from "@urbanbite/types";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
 import { Suspense, useCallback, useEffect, useState, useSyncExternalStore } from "react";
@@ -52,17 +53,24 @@ interface DisplayBoard {
 
 function useDisplayBoard(enabled: boolean) {
   const [board, setBoard] = useState<DisplayBoard | null>(null);
+  const [connectionState, setConnectionState] = useState<"connecting" | "live" | "offline">("connecting");
   useEffect(() => {
     if (!enabled) return;
     let active = true;
     const load = async () => {
       try {
         const res = await fetch("/api/v1/public/display-board", { cache: "no-store" });
-        if (!res.ok) return;
+        if (!res.ok) {
+          if (active) setConnectionState("offline");
+          return;
+        }
         const json = (await res.json()) as DisplayBoard;
-        if (active) setBoard(json);
+        if (active) {
+          setBoard(json);
+          setConnectionState("live");
+        }
       } catch {
-        // Ignore transient network hiccups on the ambient display board.
+        if (active) setConnectionState("offline");
       }
     };
     void load();
@@ -72,10 +80,16 @@ function useDisplayBoard(enabled: boolean) {
       clearInterval(timer);
     };
   }, [enabled]);
-  return board;
+  return { board, connectionState };
 }
 
-function Welcome({ board }: { board: DisplayBoard | null }) {
+function Welcome({
+  board,
+  connectionState = "live",
+}: {
+  board: DisplayBoard | null;
+  connectionState?: "connecting" | "live" | "offline";
+}) {
   const origin = useSyncExternalStore(
     () => () => {},
     () => window.location.origin,
@@ -84,23 +98,55 @@ function Welcome({ board }: { board: DisplayBoard | null }) {
   const orderUrl = origin ? `${origin}/order` : "";
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-between gap-8 py-4">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-6">
+    <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-between gap-6 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-5">
         <div>
-          <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
-            {board?.restaurantName ?? "UrbanBite"}
-          </h1>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
+              {board?.restaurantName ?? "UrbanBite"}
+            </h1>
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${
+                connectionState === "live"
+                  ? "border-success/40 bg-success/10 text-success"
+                  : connectionState === "offline"
+                    ? "border-warning/40 bg-warning/10 text-warning"
+                    : "border-border bg-secondary text-muted-foreground"
+              }`}
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  connectionState === "live"
+                    ? "bg-success"
+                    : connectionState === "offline"
+                      ? "bg-warning"
+                      : "bg-muted-foreground"
+                }`}
+              />
+              {connectionState === "live"
+                ? "Live Status"
+                : connectionState === "offline"
+                  ? "Waiting for backend API"
+                  : "Connecting…"}
+            </span>
+          </div>
           <p className="mt-1 text-lg text-muted-foreground">
             {board?.address ?? "Road No 123, Dhaka"}
           </p>
         </div>
-        <div className="text-right">
-          <p className="text-sm font-medium uppercase tracking-widest text-primary">
-            Live Order Status
-          </p>
-          <p className="text-sm text-muted-foreground">
-            Orders update automatically in real time
-          </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/order"
+            className="inline-flex h-9 items-center rounded-lg bg-primary px-3.5 text-xs font-medium text-primary-foreground hover:opacity-95"
+          >
+            Self-Order Food
+          </Link>
+          <Link
+            href="/"
+            className="inline-flex h-9 items-center rounded-lg border border-border px-3 text-xs font-medium text-foreground hover:bg-secondary"
+          >
+            Home
+          </Link>
         </div>
       </div>
 
@@ -177,10 +223,12 @@ function OrderScreen({
   state,
   currency,
   board,
+  connectionState,
 }: {
   state: DisplayState;
   currency: string;
   board: DisplayBoard | null;
+  connectionState?: "connecting" | "live" | "offline";
 }) {
   const money = (v: number) => formatCurrency(v, currency);
   if (state.kind === "cart") {
@@ -225,7 +273,7 @@ function OrderScreen({
       </div>
     );
   }
-  return <Welcome board={board} />;
+  return <Welcome board={board} connectionState={connectionState} />;
 }
 
 // ---- same browser as the till ---------------------------------------------------------------------------
@@ -233,7 +281,7 @@ function OrderScreen({
 function LocalDisplay() {
   const [state, setState] = useState<DisplayState>({ kind: "idle" });
   useEffect(() => subscribeDisplay(setState), []);
-  const board = useDisplayBoard(state.kind === "idle");
+  const { board, connectionState } = useDisplayBoard(state.kind === "idle");
   const currency = board?.currency ?? "BDT";
 
   // Chime when the payment lands. Browsers only allow audio after a click on the page.
@@ -251,8 +299,8 @@ function LocalDisplay() {
 
   return (
     <main className="relative flex min-h-screen flex-col bg-background p-6 text-foreground sm:p-10" onClick={() => setSoundOn(true)}>
-      {!soundOn && <p className="fixed right-4 top-4 rounded-full border border-border bg-card/80 px-3 py-1 text-xs text-muted-foreground backdrop-blur">Tap anywhere to enable payment sound</p>}
-      <OrderScreen state={state} currency={currency} board={board} />
+      {!soundOn && <p className="fixed right-4 bottom-4 rounded-full border border-border bg-card/90 px-3 py-1 text-xs text-muted-foreground backdrop-blur">Tap anywhere to enable payment sound</p>}
+      <OrderScreen state={state} currency={currency} board={board} connectionState={connectionState} />
     </main>
   );
 }

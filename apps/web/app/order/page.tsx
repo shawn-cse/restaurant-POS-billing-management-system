@@ -11,6 +11,7 @@ import {
   Minus,
   MonitorSmartphone,
   Plus,
+  Printer,
   Search,
   ShoppingBag,
   ShoppingCart,
@@ -567,9 +568,19 @@ export default function CustomerSelfOrderPage() {
             </div>
 
             <div className="flex flex-wrap gap-2 pt-2">
+              <Button type="button" variant="outline" onClick={() => window.print()}>
+                <Printer className="mr-1.5 h-4 w-4" />
+                Print / Save Bill
+              </Button>
               <Button variant="outline" className="flex-1" onClick={startAnotherOrder}>
                 Place Another Order
               </Button>
+              <Link
+                href="/customer-display"
+                className="inline-flex h-10 items-center justify-center rounded-lg border border-border px-4 text-sm font-medium hover:bg-secondary"
+              >
+                Customer Display
+              </Link>
               <Link
                 href="/"
                 className="inline-flex h-10 items-center justify-center rounded-lg border border-border px-4 text-sm font-medium hover:bg-secondary"
