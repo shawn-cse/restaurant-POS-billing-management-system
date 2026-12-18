@@ -36,6 +36,8 @@ export class KdsService {
           select: {
             orderNumber: true,
             type: true,
+            status: true,
+            payIntent: true,
             table: true,
             guestName: true,
             notes: true,
@@ -54,7 +56,12 @@ export class KdsService {
   // not show them at all.
   listIncoming(branchId: string) {
     return this.prisma.order.findMany({
-      where: { branchId, status: 'OPEN', acceptance: 'PENDING' },
+      where: {
+        branchId,
+        status: 'OPEN',
+        acceptance: 'PENDING',
+        heldForPayment: false,
+      },
       select: {
         id: true,
         orderNumber: true,

@@ -126,7 +126,7 @@ export const MENU_EXAMPLE: (string | number)[][] = [
     5,
     'BV-002',
     'Sweet or salted',
-    'Bar',
+    'Main Kitchen',
     'yes',
     'NONE',
     3,

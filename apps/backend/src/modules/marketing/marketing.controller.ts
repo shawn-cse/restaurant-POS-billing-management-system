@@ -21,6 +21,7 @@ import {
   type PromotionDto,
   type SessionUser,
 } from '@urbanbite/types';
+import { z } from 'zod';
 import { Auth } from '../../common/decorators/auth.decorator';
 import { AuditAction } from '../../audit/audit-action';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -223,5 +224,39 @@ export class MarketingController {
       ['Name', campaign.channel === 'EMAIL' ? 'Email' : 'Phone', 'Message'],
       recipients.map((r) => [r.name, r.contact, campaign.message]),
     );
+  }
+
+  @Auth('marketing.manage')
+  @Get('loyalty')
+  async loyaltyOverview(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+  ) {
+    await this.access(u, branchId);
+    return this.marketing.getLoyaltyOverview(branchId);
+  }
+
+  @Auth('marketing.manage')
+  @AuditAction('loyalty.settings_updated', 'Restaurant')
+  @Patch('loyalty')
+  @UsePipes(
+    new ZodValidationPipe(
+      z.object({
+        loyaltyPointValue: z.coerce.number().min(0).max(10000).optional(),
+        loyaltyEarnPerCurrency: z.coerce.number().int().positive().max(100000).optional(),
+        referralEnabled: z.boolean().optional(),
+        referralSharerPoints: z.coerce.number().int().min(0).max(100000).optional(),
+        referralReferredPoints: z.coerce.number().int().min(0).max(100000).optional(),
+        referralMinPurchase: z.coerce.number().min(0).max(1000000).optional(),
+      }),
+    ),
+  )
+  async updateLoyaltySettings(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Body() body: unknown,
+  ) {
+    await this.access(u, branchId);
+    return this.marketing.updateLoyaltySettings(branchId, body as never);
   }
 }

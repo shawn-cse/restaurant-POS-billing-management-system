@@ -12,7 +12,7 @@ import { ApiError } from "@/lib/api";
 import { toast } from "@/lib/toast";
 
 export const SHAPE_LABEL: Record<TableShape, string> = {
-  square: "Square", round: "Round", rect: "Rectangle", booth: "Booth", counter: "Counter / bar seat", other: "Other",
+  square: "Square", round: "Round", rect: "Rectangle", booth: "Booth", counter: "Counter seat", other: "Other",
 };
 
 const SIZE: Record<TableShape, [number, number]> = {

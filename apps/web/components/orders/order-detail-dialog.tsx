@@ -1,6 +1,7 @@
 "use client";
 
-import { Check, MessageCircle, Pencil, Phone, X } from "lucide-react";
+import { Check, CreditCard, MessageCircle, Pencil, Phone, X } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { StatusNote, useNoteToast } from "@/components/ui/status-note";
 import { Badge } from "@/components/ui/badge";
@@ -199,6 +200,15 @@ export function OrderDetailDialog({
               <p className="rounded-lg bg-secondary/40 px-3 py-2 text-xs text-muted-foreground">
                 This bill is paid. To correct it, issue a refund from the Dashboard — paid bills are never edited in place.
               </p>
+            )}
+            {order.status === "OPEN" && !pending && (
+              <Link
+                href={`/pos?orderId=${order.id}`}
+                onClick={() => onOpenChange(false)}
+                className={cn(buttonVariants({ className: "h-11 w-full" }))}
+              >
+                <CreditCard className="mr-1.5 h-4 w-4" /> Collect Payment / Settle in POS
+              </Link>
             )}
             {canCancel && (
               <div className="flex gap-2">

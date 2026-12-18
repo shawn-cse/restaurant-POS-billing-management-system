@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, MonitorSmartphone, ShoppingCart } from "lucide-react";
+import { ChevronLeft, MonitorSmartphone, Receipt, ShoppingCart } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { StatusNote, useNoteToast } from "@/components/ui/status-note";
@@ -20,7 +20,9 @@ import type { MenuItem } from "@/hooks/use-menu";
 import {
   useAddOrderItems,
   useCreateOrder,
+  useOpenOrders,
   useOpenOrdersForTable,
+  useOrder,
   type CreatedOrder,
   type OpenOrder,
 } from "@/hooks/use-orders";
@@ -45,6 +47,7 @@ function PosPageInner() {
   const floors = floorsQuery.data;
   const tables = floors?.flatMap((f) => f.tables) ?? [];
   const preselectedTableId = useSearchParams().get("tableId") ?? "";
+  const preselectedOrderId = useSearchParams().get("orderId") ?? "";
 
   const [lines, setLines] = useState<CartLine[]>([]);
   const [orderType, setOrderType] = useState<PosOrderType>(preselectedTableId ? "DINE_IN" : "TAKEAWAY");
@@ -64,7 +67,7 @@ function PosPageInner() {
   const [pickerItem, setPickerItem] = useState<MenuItem | null>(null);
   const [activeOrder, setActiveOrder] = useState<CreatedOrder | null>(null);
   const [activeCustomer, setActiveCustomer] = useState<OpenOrder["customer"]>(null);
-  // /pos?tableId=... can change while this page stays mounted.
+  // /pos?tableId=... or /pos?orderId=... can change while this page stays mounted.
   const [seenPreselected, setSeenPreselected] = useState(preselectedTableId);
   if (preselectedTableId !== seenPreselected) {
     setSeenPreselected(preselectedTableId);
@@ -73,13 +76,28 @@ function PosPageInner() {
       setTableId(preselectedTableId);
     }
   }
+  const preloadedOrderQuery = useOrder(branchId, preselectedOrderId || null);
+  const [dismissedPreloadedOrderId, setDismissedPreloadedOrderId] = useState("");
+  const currentActiveOrder =
+    activeOrder ??
+    (preselectedOrderId && dismissedPreloadedOrderId !== preselectedOrderId
+      ? preloadedOrderQuery.data ?? null
+      : null);
+  const currentActiveCustomer =
+    activeOrder
+      ? activeCustomer
+      : currentActiveOrder
+        ? preloadedOrderQuery.data?.customer ?? null
+        : activeCustomer;
+  const openOrdersQuery = useOpenOrders(branchId);
+  const openCustomerBills = openOrdersQuery.data ?? [];
   // Phones show the menu full-screen and the cart/checkout as an overlay; from
   // lg up both sit side by side and this flag is ignored.
   const [cartOpen, setCartOpen] = useState(false);
 
   // Mirror the cart to the customer-facing display (/customer-display).
   useEffect(() => {
-    if (activeOrder) return;
+    if (currentActiveOrder) return;
     publishDisplay(
       lines.length === 0
         ? { kind: "idle" }
@@ -93,7 +111,7 @@ function PosPageInner() {
             subtotal: lines.reduce((s, l) => s + l.unitPrice * l.quantity, 0),
           },
     );
-  }, [lines, activeOrder]);
+  }, [lines, currentActiveOrder]);
 
   const createOrder = useCreateOrder(branchId);
   const addOrderItems = useAddOrderItems(branchId);
@@ -231,6 +249,7 @@ function PosPageInner() {
 
   const resetForNewOrder = () => {
     setActiveOrder(null);
+    setDismissedPreloadedOrderId(preselectedOrderId);
     setCartOpen(false);
     // The sent cart is gone; other tables' unsent drafts stay.
     setLines([]);
@@ -251,7 +270,7 @@ function PosPageInner() {
   // mid-flow (tableId set, or viewing/paying an order) skip straight past
   // it, same as arriving here from the Tables page's own "New order" link
   // (?tableId=... pre-fills this and never shows the picker).
-  const showTablePicker = orderType === "DINE_IN" && !tableId && !activeOrder;
+  const showTablePicker = orderType === "DINE_IN" && !tableId && !currentActiveOrder;
 
   return (
     <div className="flex h-[calc(100dvh-10rem)] flex-col gap-4 lg:h-[calc(100dvh-8rem)]">
@@ -273,6 +292,42 @@ function PosPageInner() {
       </div>
 
       <BranchNotice />
+
+      {!currentActiveOrder && openCustomerBills.length > 0 && (
+        <div className="flex items-center gap-2 overflow-x-auto rounded-lg border border-border bg-card/70 px-3 py-2">
+          <span className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-muted-foreground">
+            <Receipt className="h-3.5 w-3.5 text-primary" /> Open bills ({openCustomerBills.length}):
+          </span>
+          {openCustomerBills.slice(0, 8).map((bill) => {
+            const matchedTable = bill.tableId ? tables.find((t) => t.id === bill.tableId) : undefined;
+            const label = matchedTable
+              ? `T-${matchedTable.number}`
+              : bill.type === "TAKEAWAY"
+                ? "Takeaway"
+                : bill.type;
+            const who = bill.customer?.name || bill.customer?.phone;
+            return (
+              <button
+                key={bill.id}
+                type="button"
+                onClick={() => {
+                  setActiveCustomer(bill.customer);
+                  setActiveOrder(bill);
+                  setCartOpen(true);
+                }}
+                className="flex shrink-0 items-center gap-1.5 rounded-md border border-border bg-background px-2.5 py-1 text-xs transition-colors hover:border-primary/40 hover:bg-secondary"
+              >
+                <span className="font-semibold text-foreground">#{bill.orderNumber}</span>
+                <span className="text-muted-foreground">{label}</span>
+                {who && <span className="text-muted-foreground">· {who}</span>}
+                <span className="font-medium tabular-nums text-primary">
+                  {formatCurrency(bill.totalAmount)}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {showTablePicker ? (
         <Card className="flex-1 overflow-hidden p-5">
@@ -297,7 +352,7 @@ function PosPageInner() {
           <Card
             className={cn(
               "min-h-0 overflow-hidden p-5",
-              cartOpen
+              cartOpen || !!currentActiveOrder
                 ? "max-lg:fixed max-lg:inset-0 max-lg:z-40 max-lg:rounded-none max-lg:p-4 max-lg:pt-[max(1rem,env(safe-area-inset-top))] max-lg:pb-[max(1rem,env(safe-area-inset-bottom))]"
                 : "max-lg:hidden",
             )}
@@ -310,11 +365,11 @@ function PosPageInner() {
               <ChevronLeft className="h-4 w-4" />
               Back to menu
             </button>
-            {activeOrder ? (
+            {currentActiveOrder ? (
               <CheckoutPanel
-                order={activeOrder}
+                order={currentActiveOrder}
                 branchId={branchId}
-                initialCustomer={activeCustomer}
+                initialCustomer={currentActiveCustomer}
                 onDone={resetForNewOrder}
               />
             ) : (
@@ -344,7 +399,7 @@ function PosPageInner() {
         </div>
       )}
 
-      {!showTablePicker && !cartOpen && (lines.length > 0 || activeOrder || existingOrder) && (
+      {!showTablePicker && !cartOpen && (lines.length > 0 || currentActiveOrder || existingOrder) && (
         <button
           type="button"
           onClick={() => setCartOpen(true)}
@@ -353,13 +408,13 @@ function PosPageInner() {
         >
           <span className="flex items-center gap-2 text-sm font-semibold">
             <ShoppingCart className="h-5 w-5" />
-            {activeOrder
-              ? `Order #${activeOrder.orderNumber} — pay`
+            {currentActiveOrder
+              ? `Order #${currentActiveOrder.orderNumber} — pay`
               : lines.length > 0
                 ? `View cart · ${lines.reduce((n, l) => n + l.quantity, 0)} items`
                 : `Open bill #${existingOrder?.orderNumber} — view`}
           </span>
-          {!activeOrder && lines.length > 0 && (
+          {!currentActiveOrder && lines.length > 0 && (
             <span className="text-sm font-semibold tabular-nums">
               {formatCurrency(lines.reduce((s, l) => s + l.unitPrice * l.quantity, 0))}
             </span>

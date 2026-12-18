@@ -42,11 +42,17 @@ export function IncomingOrderCard({ order, branchId }: { order: IncomingOrder; b
         <div>
           <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
             #{order.orderNumber}
-            {order.channel === "ONLINE" && <Globe className="h-3.5 w-3.5 text-muted-foreground" aria-label="Online order" />}
+            {order.channel === "ONLINE" && <Globe className="h-3.5 w-3.5 text-muted-foreground" aria-label="Online / Self-order" />}
+            {order.payIntent === "CASH" && (
+              <span className="rounded bg-warning/15 px-1.5 py-0.5 text-[10px] font-medium text-warning">
+                Pay Cash
+              </span>
+            )}
           </p>
           <p className="text-xs text-muted-foreground">
-            {order.table ? `Table ${order.table.number}` : order.type.replace("_", " ")}
+            {order.table ? `Table ${order.table.number}` : order.type.replaceAll("_", " ")}
             {who && ` · ${who}`}
+            {order.customer?.phone && ` (${order.customer.phone})`}
           </p>
         </div>
         <span className="flex items-center gap-1 rounded-full bg-secondary px-2 py-1 text-xs font-medium tabular-nums text-muted-foreground">

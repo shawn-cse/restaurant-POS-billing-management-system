@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { QueryError } from "@/components/ui/query-error";
 import { OnlinePayment } from "@/components/pos/online-payment";
 import { PaymentMethodButtons } from "@/components/pos/payment-method-buttons";
-import { CustomerPicker } from "@/components/pos/customer-picker";
+import { CustomerPicker, type CustomerDraft } from "@/components/pos/customer-picker";
 import type { Customer } from "@/hooks/use-customers";
 import { lookupGiftCard } from "@/hooks/use-gift-cards";
 import { CancelOrderDialog, useCanCancelOrders } from "@/components/orders/cancel-order-dialog";
@@ -96,6 +96,10 @@ export function CheckoutPanel({
   const [checkingGiftCard, setCheckingGiftCard] = useState(false);
   const [splitCount, setSplitCount] = useState("1");
   const [customer, setCustomer] = useState<Customer | null>(initialCustomer);
+  const [customerDraft, setCustomerDraft] = useState<CustomerDraft>({
+    phone: initialCustomer?.phone ?? "",
+    name: initialCustomer?.name ?? "",
+  });
   const [couponInput, setCouponInput] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState("");
   const checkout = useCheckoutOrder(branchId);
@@ -226,6 +230,8 @@ export function CheckoutPanel({
         : [];
     const dto = {
       customerId: customer?.id,
+      ...(customerDraft.name.trim() ? { customerName: customerDraft.name.trim() } : {}),
+      ...(customerDraft.phone.trim() ? { customerPhone: customerDraft.phone.trim() } : {}),
       ...(locked ? {} : settled),
       ...(!locked && Number(discountValue) > 0 && discountReason.trim()
         ? { discountReason: discountReason.trim() }
@@ -409,7 +415,13 @@ export function CheckoutPanel({
         </div>
       )}
 
-      <CustomerPicker branchId={branchId} customer={customer} onSelect={setCustomer} />
+      <CustomerPicker
+        branchId={branchId}
+        customer={customer}
+        onSelect={setCustomer}
+        draft={customerDraft}
+        onDraftChange={setCustomerDraft}
+      />
 
       <div className="grid grid-cols-2 gap-4">
         <div className="flex flex-col gap-2">
@@ -526,18 +538,33 @@ export function CheckoutPanel({
               onChange={(e) => setCouponInput(e.target.value)}
               placeholder="e.g. SAVE10"
             />
-            <Button
-              type="button"
-              variant="outline"
-              className="h-11"
-              disabled={!couponInput.trim() && !appliedCoupon}
-              onClick={applyCoupon}
-            >
-              Apply
-            </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-11"
+                disabled={!couponInput.trim() && !appliedCoupon}
+                onClick={applyCoupon}
+              >
+                {appliedCoupon && !couponInput.trim() ? "Clear" : "Apply"}
+              </Button>
+            </div>
+            {appliedCoupon && (
+              <div className="flex items-center justify-between rounded-md bg-success/10 px-2.5 py-1 text-xs text-success">
+                <span>Coupon <strong>{appliedCoupon}</strong> applied</span>
+                <button
+                  type="button"
+                  className="underline"
+                  onClick={() => {
+                    setAppliedCoupon("");
+                    setCouponInput("");
+                  }}
+                >
+                  Remove
+                </button>
+              </div>
+            )}
           </div>
-        </div>
-      )}
+        )}
 
       {!locked && (
         <div className="flex flex-col gap-2">
@@ -637,7 +664,13 @@ export function CheckoutPanel({
             </div>
           )}
 
-          {remainingDue > 0 && <OnlinePayment orderId={order.id} branchId={branchId} />}
+          {remainingDue > 0 && (
+            <OnlinePayment
+              orderId={order.id}
+              branchId={branchId}
+              customerPhone={customer?.phone || customerDraft.phone.trim() || undefined}
+            />
+          )}
 
           <div className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2">
             <Label htmlFor="split" className="text-xs text-muted-foreground">

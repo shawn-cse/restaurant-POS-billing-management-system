@@ -18,6 +18,7 @@ export interface Customer {
   loyaltyPoints: number;
   walletBalance: string;
   createdAt: string;
+  _count?: { orders: number };
 }
 
 export interface CustomerAddress {

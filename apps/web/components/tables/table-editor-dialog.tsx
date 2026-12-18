@@ -244,7 +244,7 @@ export function TableEditorDialog({
                         round: "Round",
                         rect: "Rectangle",
                         booth: "Booth",
-                        counter: "Counter / bar seat",
+                        counter: "Counter seat",
                         other: "Other",
                       };
                       return value ? labels[value] ?? value : "";
@@ -256,7 +256,7 @@ export function TableEditorDialog({
                   <SelectItem value="round">Round</SelectItem>
                   <SelectItem value="rect">Rectangle</SelectItem>
                   <SelectItem value="booth">Booth</SelectItem>
-                  <SelectItem value="counter">Counter / bar seat</SelectItem>
+                  <SelectItem value="counter">Counter seat</SelectItem>
                   <SelectItem value="other">Other</SelectItem>
                 </SelectContent>
               </Select>

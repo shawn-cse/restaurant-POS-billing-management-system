@@ -7,11 +7,8 @@ import {
 } from '@urbanbite/types';
 
 // Deliberately not imported from src/modules/orders/pricing — the runtime
-// image only ships apps/backend/dist + prisma (see ARCHITECTURE.md /
-// install.sh packaging notes), so `src/` doesn't exist to import from once
-// this script runs via a container's `npx ts-node prisma/seed.ts`. Same
-// tax-inclusive math as OrdersService.priceLine, kept tiny and duplicated
-// on purpose rather than reaching across that packaging boundary.
+// image only ships apps/backend/dist + prisma, so `src/` doesn't exist to
+// import from once this script runs in production.
 function round2(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100;
 }
@@ -40,14 +37,15 @@ async function main() {
   const allPermissions = await prisma.permission.findMany();
   const permissionByKey = new Map(allPermissions.map((p) => [p.key, p]));
 
-  console.log('Creating demo restaurant + branch...');
+  console.log('Creating UrbanBite restaurant + Main Branch...');
   const restaurant = await prisma.restaurant.upsert({
     where: { id: 'demo-restaurant' },
     update: {},
     create: {
       id: 'demo-restaurant',
-      name: 'UrbanBite (Demo Data)',
+      name: 'UrbanBite',
       currency: 'BDT',
+      timezone: 'Asia/Dhaka',
     },
   });
 
@@ -58,7 +56,8 @@ async function main() {
       id: 'demo-branch',
       restaurantId: restaurant.id,
       name: 'Main Branch',
-      address: '123 Demo Street',
+      address: 'Road No 123, Dhaka',
+      country: 'BD',
     },
   });
 
@@ -70,12 +69,18 @@ async function main() {
         restaurantId_name: { restaurantId: restaurant.id, name: roleName },
       },
       update: {
-        label: roleName.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()),
+        label: roleName
+          .replace(/_/g, ' ')
+          .toLowerCase()
+          .replace(/\b\w/g, (c) => c.toUpperCase()),
       },
       create: {
         restaurantId: restaurant.id,
         name: roleName,
-        label: roleName.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()),
+        label: roleName
+          .replace(/_/g, ' ')
+          .toLowerCase()
+          .replace(/\b\w/g, (c) => c.toUpperCase()),
       },
     });
     roleByName.set(roleName, role.id);
@@ -94,7 +99,7 @@ async function main() {
   }
 
   console.log(
-    'Creating demo owner user (username: admin / email: admin@gmail.com / password: abc123)...',
+    'Creating owner user (username: admin / email: admin@gmail.com / password: abc123)...',
   );
   const passwordHash = await bcrypt.hash('abc123', 12);
   const ownerRoleId = roleByName.get('OWNER')!;
@@ -212,7 +217,7 @@ async function main() {
     });
   }
 
-  console.log('Seeding kitchen stations + menu...');
+  console.log('Seeding kitchen station (no bar) + menu...');
   const mainKitchen = await prisma.kitchenStation.upsert({
     where: { id: 'demo-station-main' },
     update: {},
@@ -221,11 +226,6 @@ async function main() {
       branchId: branch.id,
       name: 'Main Kitchen',
     },
-  });
-  const bar = await prisma.kitchenStation.upsert({
-    where: { id: 'demo-station-bar' },
-    update: {},
-    create: { id: 'demo-station-bar', branchId: branch.id, name: 'Bar' },
   });
 
   const starters = await prisma.menuCategory.upsert({
@@ -238,6 +238,26 @@ async function main() {
       sortOrder: 0,
     },
   });
+  const thai = await prisma.menuCategory.upsert({
+    where: { id: 'demo-cat-thai' },
+    update: {},
+    create: {
+      id: 'demo-cat-thai',
+      branchId: branch.id,
+      name: 'Thai Cuisine',
+      sortOrder: 1,
+    },
+  });
+  const seafood = await prisma.menuCategory.upsert({
+    where: { id: 'demo-cat-seafood' },
+    update: {},
+    create: {
+      id: 'demo-cat-seafood',
+      branchId: branch.id,
+      name: 'Seafood Specials',
+      sortOrder: 2,
+    },
+  });
   const mains = await prisma.menuCategory.upsert({
     where: { id: 'demo-cat-mains' },
     update: {},
@@ -245,16 +265,16 @@ async function main() {
       id: 'demo-cat-mains',
       branchId: branch.id,
       name: 'Main Course',
-      sortOrder: 1,
+      sortOrder: 3,
     },
   });
-  const drinks = await prisma.menuCategory.upsert({
-    where: { id: 'demo-cat-drinks' },
+  const fruits = await prisma.menuCategory.upsert({
+    where: { id: 'demo-cat-fruits' },
     update: {},
     create: {
-      id: 'demo-cat-drinks',
+      id: 'demo-cat-fruits',
       branchId: branch.id,
-      name: 'Drinks',
+      name: 'Fresh Fruits & Bowls',
       sortOrder: 4,
     },
   });
@@ -265,7 +285,7 @@ async function main() {
       id: 'demo-cat-sides',
       branchId: branch.id,
       name: 'Sides & Breads',
-      sortOrder: 2,
+      sortOrder: 5,
     },
   });
   const desserts = await prisma.menuCategory.upsert({
@@ -275,7 +295,17 @@ async function main() {
       id: 'demo-cat-desserts',
       branchId: branch.id,
       name: 'Desserts',
-      sortOrder: 3,
+      sortOrder: 6,
+    },
+  });
+  const drinks = await prisma.menuCategory.upsert({
+    where: { id: 'demo-cat-drinks' },
+    update: {},
+    create: {
+      id: 'demo-cat-drinks',
+      branchId: branch.id,
+      name: 'Fresh Juices & Drinks',
+      sortOrder: 7,
     },
   });
 
@@ -339,7 +369,12 @@ async function main() {
           },
           {
             where: { id: 'demo-mod-medium' },
-            create: { id: 'demo-mod-medium', name: 'Medium', priceAdjustment: 0, isDefault: true },
+            create: {
+              id: 'demo-mod-medium',
+              name: 'Medium',
+              priceAdjustment: 0,
+              isDefault: true,
+            },
           },
           {
             where: { id: 'demo-mod-spicy' },
@@ -364,11 +399,20 @@ async function main() {
         connectOrCreate: [
           {
             where: { id: 'demo-mod-regular' },
-            create: { id: 'demo-mod-regular', name: 'Regular', priceAdjustment: 0, isDefault: true },
+            create: {
+              id: 'demo-mod-regular',
+              name: 'Regular',
+              priceAdjustment: 0,
+              isDefault: true,
+            },
           },
           {
             where: { id: 'demo-mod-large' },
-            create: { id: 'demo-mod-large', name: 'Large', priceAdjustment: 160 },
+            create: {
+              id: 'demo-mod-large',
+              name: 'Large',
+              priceAdjustment: 160,
+            },
           },
         ],
       },
@@ -381,7 +425,7 @@ async function main() {
     create: {
       id: 'demo-mg-drink',
       branchId: branch.id,
-      name: 'Ice & Add-ons',
+      name: 'Ice & Sweetness',
       minSelect: 0,
       maxSelect: 2,
       isRequired: false,
@@ -389,15 +433,27 @@ async function main() {
         connectOrCreate: [
           {
             where: { id: 'demo-mod-less-ice' },
-            create: { id: 'demo-mod-less-ice', name: 'Less Ice', priceAdjustment: 0 },
+            create: {
+              id: 'demo-mod-less-ice',
+              name: 'Less Ice',
+              priceAdjustment: 0,
+            },
           },
           {
             where: { id: 'demo-mod-no-ice' },
-            create: { id: 'demo-mod-no-ice', name: 'No Ice', priceAdjustment: 0 },
+            create: {
+              id: 'demo-mod-no-ice',
+              name: 'No Ice',
+              priceAdjustment: 0,
+            },
           },
           {
             where: { id: 'demo-mod-mint' },
-            create: { id: 'demo-mod-mint', name: 'Extra Mint', priceAdjustment: 20 },
+            create: {
+              id: 'demo-mod-mint',
+              name: 'Extra Mint & Lime',
+              priceAdjustment: 20,
+            },
           },
         ],
       },
@@ -407,6 +463,7 @@ async function main() {
   const demoItems: {
     id: string;
     name: string;
+    description?: string;
     categoryId: string;
     stationId: string;
     price: number;
@@ -414,9 +471,11 @@ async function main() {
     isVeg: boolean;
     modifierGroupIds?: string[];
   }[] = [
+    // Starters
     {
       id: 'demo-item-paneer-tikka',
       name: 'Paneer Tikka',
+      description: 'Char-grilled cottage cheese marinated in spiced yogurt',
       categoryId: starters.id,
       stationId: mainKitchen.id,
       price: 280,
@@ -427,6 +486,7 @@ async function main() {
     {
       id: 'demo-item-chicken-65',
       name: 'Chicken 65',
+      description: 'Crispy spiced boneless chicken tossed with curry leaves',
       categoryId: starters.id,
       stationId: mainKitchen.id,
       price: 320,
@@ -437,6 +497,7 @@ async function main() {
     {
       id: 'demo-item-spring-rolls',
       name: 'Crispy Spring Rolls',
+      description: 'Golden vegetable spring rolls served with sweet chili dip',
       categoryId: starters.id,
       stationId: mainKitchen.id,
       price: 210,
@@ -444,76 +505,294 @@ async function main() {
       isVeg: true,
     },
     {
-      id: 'demo-item-calamari',
-      name: 'Crispy Calamari',
+      id: 'demo-item-thai-satay',
+      name: 'Thai Chicken Satay',
+      description: 'Grilled marinated chicken skewers with roasted peanut sauce',
       categoryId: starters.id,
       stationId: mainKitchen.id,
-      price: 360,
-      taxRatePercent: 10,
+      price: 340,
+      taxRatePercent: 5,
+      isVeg: false,
+    },
+
+    // Thai Cuisine
+    {
+      id: 'demo-item-tom-yum',
+      name: 'Thai Tom Yum Goong Soup',
+      description: 'Hot & sour lemongrass broth with tiger prawns and mushrooms',
+      categoryId: thai.id,
+      stationId: mainKitchen.id,
+      price: 390,
+      taxRatePercent: 5,
+      isVeg: false,
+      modifierGroupIds: [spiceGroup.id],
+    },
+    {
+      id: 'demo-item-thai-green-curry',
+      name: 'Thai Green Curry Chicken',
+      description: 'Creamy coconut green curry with sweet basil & bamboo shoots',
+      categoryId: thai.id,
+      stationId: mainKitchen.id,
+      price: 460,
+      taxRatePercent: 5,
+      isVeg: false,
+      modifierGroupIds: [spiceGroup.id],
+    },
+    {
+      id: 'demo-item-thai-red-prawns',
+      name: 'Thai Red Curry Prawns',
+      description: 'Juicy prawns simmered in aromatic Thai red curry paste',
+      categoryId: thai.id,
+      stationId: mainKitchen.id,
+      price: 540,
+      taxRatePercent: 5,
+      isVeg: false,
+      modifierGroupIds: [spiceGroup.id],
+    },
+    {
+      id: 'demo-item-pad-thai',
+      name: 'Pad Thai Noodles',
+      description: 'Wok-tossed rice noodles with tamarind, tofu, peanuts & lime',
+      categoryId: thai.id,
+      stationId: mainKitchen.id,
+      price: 420,
+      taxRatePercent: 5,
+      isVeg: false,
+      modifierGroupIds: [spiceGroup.id],
+    },
+    {
+      id: 'demo-item-thai-basil-beef',
+      name: 'Thai Basil Beef (Pad Kra Pao)',
+      description: 'Stir-fried minced beef with holy basil, garlic & chili',
+      categoryId: thai.id,
+      stationId: mainKitchen.id,
+      price: 490,
+      taxRatePercent: 5,
+      isVeg: false,
+      modifierGroupIds: [spiceGroup.id],
+    },
+    {
+      id: 'demo-item-som-tum',
+      name: 'Thai Green Papaya Salad (Som Tum)',
+      description: 'Crunchy shredded papaya tossed with lime, chili & peanuts',
+      categoryId: thai.id,
+      stationId: mainKitchen.id,
+      price: 290,
+      taxRatePercent: 5,
+      isVeg: true,
+      modifierGroupIds: [spiceGroup.id],
+    },
+
+    // Seafood Specials
+    {
+      id: 'demo-item-calamari',
+      name: 'Crispy Calamari Rings',
+      description: 'Lightly battered squid rings with garlic aioli',
+      categoryId: seafood.id,
+      stationId: mainKitchen.id,
+      price: 380,
+      taxRatePercent: 5,
       isVeg: false,
     },
     {
+      id: 'demo-item-grilled-salmon',
+      name: 'Grilled Salmon Fillet',
+      description: 'Herb-crusted Atlantic salmon with lemon butter & veggies',
+      categoryId: seafood.id,
+      stationId: mainKitchen.id,
+      price: 780,
+      taxRatePercent: 5,
+      isVeg: false,
+    },
+    {
+      id: 'demo-item-garlic-prawns',
+      name: 'Garlic Butter Tiger Prawns',
+      description: 'Pan-seared jumbo prawns glazed with roasted garlic butter',
+      categoryId: seafood.id,
+      stationId: mainKitchen.id,
+      price: 690,
+      taxRatePercent: 5,
+      isVeg: false,
+      modifierGroupIds: [spiceGroup.id],
+    },
+    {
+      id: 'demo-item-grilled-pomfret',
+      name: 'Grilled Pomfret Masala',
+      description: 'Whole marinated pomfret char-grilled with coastal spices',
+      categoryId: seafood.id,
+      stationId: mainKitchen.id,
+      price: 620,
+      taxRatePercent: 5,
+      isVeg: false,
+      modifierGroupIds: [spiceGroup.id],
+    },
+    {
+      id: 'demo-item-seafood-platter',
+      name: 'UrbanBite Seafood Platter',
+      description: 'Grilled fish, tiger prawns, calamari & herb rice for sharing',
+      categoryId: seafood.id,
+      stationId: mainKitchen.id,
+      price: 950,
+      taxRatePercent: 5,
+      isVeg: false,
+    },
+    {
+      id: 'demo-item-chili-crab',
+      name: 'Sweet & Chili Crab',
+      description: 'Wok-fried crab in rich tangy chili garlic sauce',
+      categoryId: seafood.id,
+      stationId: mainKitchen.id,
+      price: 740,
+      taxRatePercent: 5,
+      isVeg: false,
+      modifierGroupIds: [spiceGroup.id],
+    },
+
+    // Main Course
+    {
       id: 'demo-item-margherita',
       name: 'Margherita Pizza',
+      description: 'Wood-fired classic mozzarella, basil & San Marzano tomato',
       categoryId: mains.id,
       stationId: mainKitchen.id,
       price: 420,
-      taxRatePercent: 10,
+      taxRatePercent: 5,
       isVeg: true,
       modifierGroupIds: [crustGroup.id],
     },
     {
       id: 'demo-item-pepperoni-pizza',
       name: 'Pepperoni Pizza',
+      description: 'Loaded beef pepperoni with melted mozzarella',
       categoryId: mains.id,
       stationId: mainKitchen.id,
       price: 520,
-      taxRatePercent: 10,
+      taxRatePercent: 5,
       isVeg: false,
       modifierGroupIds: [crustGroup.id],
     },
     {
       id: 'demo-item-butter-chicken',
       name: 'Butter Chicken',
+      description: 'Tender tandoori chicken in velvety spiced tomato gravy',
       categoryId: mains.id,
       stationId: mainKitchen.id,
       price: 480,
-      taxRatePercent: 10,
+      taxRatePercent: 5,
       isVeg: false,
       modifierGroupIds: [portionGroup.id, spiceGroup.id],
     },
     {
       id: 'demo-item-chicken-biryani',
       name: 'Chicken Biryani',
+      description: 'Fragrant basmati rice slow-cooked with spiced chicken',
       categoryId: mains.id,
       stationId: mainKitchen.id,
       price: 390,
-      taxRatePercent: 10,
+      taxRatePercent: 5,
       isVeg: false,
       modifierGroupIds: [portionGroup.id, spiceGroup.id],
     },
     {
+      id: 'demo-item-beef-kacchi',
+      name: 'Dhaka Kacchi Biryani',
+      description: 'Traditional Dhaka-style spiced kacchi biryani with saffron',
+      categoryId: mains.id,
+      stationId: mainKitchen.id,
+      price: 460,
+      taxRatePercent: 5,
+      isVeg: false,
+      modifierGroupIds: [portionGroup.id],
+    },
+    {
       id: 'demo-item-paneer-masala',
       name: 'Paneer Butter Masala',
+      description: 'Cottage cheese cubes in rich creamy tomato cashew curry',
       categoryId: mains.id,
       stationId: mainKitchen.id,
       price: 360,
-      taxRatePercent: 10,
+      taxRatePercent: 5,
       isVeg: true,
       modifierGroupIds: [spiceGroup.id],
     },
+
+    // Fresh Fruits & Bowls
     {
-      id: 'demo-item-grilled-salmon',
-      name: 'Grilled Salmon',
-      categoryId: mains.id,
+      id: 'demo-item-fruit-platter',
+      name: 'Tropical Seasonal Fruit Platter',
+      description: 'Chilled mango, papaya, watermelon, pineapple & dragon fruit',
+      categoryId: fruits.id,
       stationId: mainKitchen.id,
-      price: 750,
-      taxRatePercent: 15,
-      isVeg: false,
+      price: 260,
+      taxRatePercent: 5,
+      isVeg: true,
     },
+    {
+      id: 'demo-item-mango-sticky-rice',
+      name: 'Thai Mango & Sticky Rice',
+      description: 'Sweet ripe mango slices with warm coconut sticky rice',
+      categoryId: fruits.id,
+      stationId: mainKitchen.id,
+      price: 290,
+      taxRatePercent: 5,
+      isVeg: true,
+    },
+    {
+      id: 'demo-item-watermelon-bowl',
+      name: 'Fresh Watermelon & Mint Bowl',
+      description: 'Chilled seedless watermelon cubes with fresh garden mint',
+      categoryId: fruits.id,
+      stationId: mainKitchen.id,
+      price: 180,
+      taxRatePercent: 5,
+      isVeg: true,
+    },
+    {
+      id: 'demo-item-pineapple-cup',
+      name: 'Fresh Pineapple & Lime Cup',
+      description: 'Sweet golden pineapple tossed with fresh lime zest',
+      categoryId: fruits.id,
+      stationId: mainKitchen.id,
+      price: 170,
+      taxRatePercent: 5,
+      isVeg: true,
+    },
+    {
+      id: 'demo-item-dragonfruit-bowl',
+      name: 'Dragon Fruit & Chia Smoothie Bowl',
+      description: 'Vibrant pink pitaya blend topped with banana, mango & chia',
+      categoryId: fruits.id,
+      stationId: mainKitchen.id,
+      price: 320,
+      taxRatePercent: 5,
+      isVeg: true,
+    },
+    {
+      id: 'demo-item-papaya-honey-bowl',
+      name: 'Fresh Papaya & Honey Bowl',
+      description: 'Ripe sweet papaya drizzled with wildflower honey & lime',
+      categoryId: fruits.id,
+      stationId: mainKitchen.id,
+      price: 190,
+      taxRatePercent: 5,
+      isVeg: true,
+    },
+    {
+      id: 'demo-item-berry-banana-salad',
+      name: 'Mixed Fruit & Berry Salad',
+      description: 'Fresh strawberries, blueberries, banana, apple & grapes',
+      categoryId: fruits.id,
+      stationId: mainKitchen.id,
+      price: 280,
+      taxRatePercent: 5,
+      isVeg: true,
+    },
+
+    // Sides & Breads
     {
       id: 'demo-item-garlic-naan',
       name: 'Garlic Naan',
+      description: 'Tandoor-baked flatbread brushed with garlic butter',
       categoryId: sides.id,
       stationId: mainKitchen.id,
       price: 85,
@@ -523,6 +802,7 @@ async function main() {
     {
       id: 'demo-item-butter-roti',
       name: 'Butter Roti',
+      description: 'Whole-wheat flatbread finished with melted butter',
       categoryId: sides.id,
       stationId: mainKitchen.id,
       price: 55,
@@ -530,26 +810,41 @@ async function main() {
       isVeg: true,
     },
     {
+      id: 'demo-item-jasmine-rice',
+      name: 'Steamed Jasmine Rice',
+      description: 'Fragrant Thai jasmine rice, ideal with curries',
+      categoryId: sides.id,
+      stationId: mainKitchen.id,
+      price: 140,
+      taxRatePercent: 5,
+      isVeg: true,
+    },
+    {
       id: 'demo-item-french-fries',
       name: 'French Fries',
+      description: 'Crispy golden potato fries with sea salt',
       categoryId: sides.id,
       stationId: mainKitchen.id,
       price: 160,
       taxRatePercent: 5,
       isVeg: true,
     },
+
+    // Desserts
     {
       id: 'demo-item-lava-cake',
       name: 'Chocolate Lava Cake',
+      description: 'Warm dark chocolate cake with molten center',
       categoryId: desserts.id,
       stationId: mainKitchen.id,
       price: 260,
-      taxRatePercent: 15,
+      taxRatePercent: 5,
       isVeg: true,
     },
     {
       id: 'demo-item-gulab-jamun',
       name: 'Gulab Jamun (2 pcs)',
+      description: 'Soft milk-solid dumplings soaked in cardamom syrup',
       categoryId: desserts.id,
       stationId: mainKitchen.id,
       price: 140,
@@ -557,41 +852,112 @@ async function main() {
       isVeg: true,
     },
     {
-      id: 'demo-item-mojito',
-      name: 'Virgin Mojito',
+      id: 'demo-item-caramel-pudding',
+      name: 'Caramel Custard Pudding',
+      description: 'Silky baked vanilla custard with golden caramel glaze',
+      categoryId: desserts.id,
+      stationId: mainKitchen.id,
+      price: 180,
+      taxRatePercent: 5,
+      isVeg: true,
+    },
+
+    // Fresh Juices & Drinks (No Bar)
+    {
+      id: 'demo-item-fresh-mango-juice',
+      name: 'Fresh Mango Juice',
+      description: 'Cold-pressed ripe mango juice, zero added preservatives',
       categoryId: drinks.id,
-      stationId: bar.id,
-      price: 220,
-      taxRatePercent: 15,
+      stationId: mainKitchen.id,
+      price: 180,
+      taxRatePercent: 5,
       isVeg: true,
       modifierGroupIds: [drinkGroup.id],
     },
     {
-      id: 'demo-item-cola',
-      name: 'Coca-Cola',
+      id: 'demo-item-fresh-watermelon-juice',
+      name: 'Fresh Watermelon Juice',
+      description: 'Chilled freshly pressed watermelon juice with mint',
       categoryId: drinks.id,
-      stationId: bar.id,
-      price: 90,
-      taxRatePercent: 15,
+      stationId: mainKitchen.id,
+      price: 160,
+      taxRatePercent: 5,
+      isVeg: true,
+      modifierGroupIds: [drinkGroup.id],
+    },
+    {
+      id: 'demo-item-fresh-pineapple-juice',
+      name: 'Fresh Pineapple Juice',
+      description: 'Refreshing sweet pineapple juice pressed to order',
+      categoryId: drinks.id,
+      stationId: mainKitchen.id,
+      price: 170,
+      taxRatePercent: 5,
+      isVeg: true,
+      modifierGroupIds: [drinkGroup.id],
+    },
+    {
+      id: 'demo-item-orange-carrot-juice',
+      name: 'Fresh Orange & Carrot Juice',
+      description: 'Vitamin-rich citrus & carrot blend',
+      categoryId: drinks.id,
+      stationId: mainKitchen.id,
+      price: 210,
+      taxRatePercent: 5,
+      isVeg: true,
+      modifierGroupIds: [drinkGroup.id],
+    },
+    {
+      id: 'demo-item-lemon-mint',
+      name: 'Fresh Lemon Mint Cooler',
+      description: 'Zesty freshly squeezed lime with crushed mint',
+      categoryId: drinks.id,
+      stationId: mainKitchen.id,
+      price: 140,
+      taxRatePercent: 5,
+      isVeg: true,
+      modifierGroupIds: [drinkGroup.id],
+    },
+    {
+      id: 'demo-item-thai-iced-tea',
+      name: 'Thai Iced Milk Tea',
+      description: 'Authentic spiced Thai tea topped with creamy milk',
+      categoryId: drinks.id,
+      stationId: mainKitchen.id,
+      price: 190,
+      taxRatePercent: 5,
       isVeg: true,
       modifierGroupIds: [drinkGroup.id],
     },
     {
       id: 'demo-item-mango-lassi',
       name: 'Mango Lassi',
+      description: 'Thick chilled yogurt smoothie blended with sweet mango',
       categoryId: drinks.id,
-      stationId: bar.id,
+      stationId: mainKitchen.id,
       price: 180,
-      taxRatePercent: 10,
+      taxRatePercent: 5,
       isVeg: true,
     },
     {
       id: 'demo-item-iced-americano',
       name: 'Iced Americano',
+      description: 'Double-shot espresso poured over chilled water & ice',
       categoryId: drinks.id,
-      stationId: bar.id,
+      stationId: mainKitchen.id,
       price: 190,
-      taxRatePercent: 15,
+      taxRatePercent: 5,
+      isVeg: true,
+      modifierGroupIds: [drinkGroup.id],
+    },
+    {
+      id: 'demo-item-cola',
+      name: 'Coca-Cola',
+      description: 'Chilled 250ml glass bottle',
+      categoryId: drinks.id,
+      stationId: mainKitchen.id,
+      price: 90,
+      taxRatePercent: 5,
       isVeg: true,
       modifierGroupIds: [drinkGroup.id],
     },
@@ -607,6 +973,7 @@ async function main() {
         categoryId: item.categoryId,
         stationId: item.stationId,
         name: item.name,
+        description: item.description,
         price: item.price,
         taxRatePercent: item.taxRatePercent,
         isVeg: item.isVeg,
@@ -623,6 +990,20 @@ async function main() {
     });
   }
 
+  console.log('Seeding sample coupon...');
+  await prisma.coupon.upsert({
+    where: { branchId_code: { branchId: branch.id, code: 'URBAN10' } },
+    update: {},
+    create: {
+      branchId: branch.id,
+      code: 'URBAN10',
+      kind: 'PERCENT',
+      value: 10,
+      minOrderAmount: 300,
+      isActive: true,
+    },
+  });
+
   console.log('Seeding takeaway demo orders...');
   const itemById = new Map(demoItems.map((i) => [i.id, i]));
 
@@ -633,8 +1014,6 @@ async function main() {
     lines: { itemId: string; quantity: number }[];
   }[] = [
     {
-      // Phoned in, sent to the kitchen, still waiting for pickup — shows up
-      // live on the Kitchen Display with no table attached.
       id: 'demo-order-takeaway-1',
       orderNumber: 'TA-DEMO-0001',
       paid: false,
@@ -644,8 +1023,6 @@ async function main() {
       ],
     },
     {
-      // Already picked up and paid — shows takeaway flowing all the way
-      // through checkout, not just the kitchen side.
       id: 'demo-order-takeaway-2',
       orderNumber: 'TA-DEMO-0002',
       paid: true,
@@ -734,21 +1111,29 @@ async function main() {
       });
       ticketSeq += 1;
       for (const item of items) {
-        await prisma.kotItem.upsert({
-          where: { id: `${kot.id}-${item.id}` },
-          update: {},
-          create: {
-            id: `${kot.id}-${item.id}`,
-            kotId: kot.id,
-            orderItemId: item.id,
-            status: itemStatus,
-          },
-        });
+        await createKotItemSafe(kot.id, item.id, itemStatus);
       }
     }
   }
 
   console.log('Seed complete.');
+}
+
+async function createKotItemSafe(
+  kotId: string,
+  orderItemId: string,
+  status: 'NEW' | 'SERVED',
+) {
+  await prisma.kotItem.upsert({
+    where: { id: `${kotId}-${orderItemId}` },
+    update: {},
+    create: {
+      id: `${kotId}-${orderItemId}`,
+      kotId,
+      orderItemId,
+      status,
+    },
+  });
 }
 
 main()

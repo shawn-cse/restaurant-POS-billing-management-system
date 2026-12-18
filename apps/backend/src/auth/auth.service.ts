@@ -386,7 +386,7 @@ export class AuthService {
           id: 'demo-branch',
           restaurantId: restaurant.id,
           name: 'Main Branch',
-          address: '123 Demo Street',
+          address: 'Road No 123, Dhaka',
         },
       });
 

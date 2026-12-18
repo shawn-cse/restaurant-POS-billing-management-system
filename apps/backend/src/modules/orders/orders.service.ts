@@ -50,6 +50,7 @@ import {
 } from '../../common/online-price';
 import { ReferralsService } from '../referrals/referrals.service';
 import { VerifactuService } from '../verifactu/verifactu.service';
+import { upsertCustomerByPhone } from '../customers/customer-identity';
 
 const KOT_FORWARD_STATUSES = [
   'ACCEPTED',
@@ -275,6 +276,19 @@ export class OrdersService {
       }
     }
 
+    let resolvedCustomerId = dto.customerId;
+    let resolvedGuestName = dto.guestName ?? dto.customerName;
+    if (!resolvedCustomerId && dto.customerPhone?.trim()) {
+      const upserted = await upsertCustomerByPhone(this.prisma, branchId, {
+        phone: dto.customerPhone,
+        name: dto.customerName ?? dto.guestName,
+      });
+      if (upserted) {
+        resolvedCustomerId = upserted.id;
+        resolvedGuestName = upserted.name ?? resolvedGuestName;
+      }
+    }
+
     const lineInputs = dto.items.map((cartItem) =>
       this.buildLine(
         cartItem,
@@ -289,6 +303,16 @@ export class OrdersService {
       throw new BadRequestException(
         `Minimum order for online ordering is Tk. ${options.minOrderAmount}. Your items come to Tk. ${totals.subtotal}.`,
       );
+    }
+
+    let validatedCouponCode: string | undefined;
+    if (dto.couponCode?.trim()) {
+      const disc = await this.marketing.resolveCheckoutDiscount(
+        branchId,
+        totals.subtotal,
+        dto.couponCode.trim(),
+      );
+      validatedCouponCode = disc.couponCode ?? undefined;
     }
 
     // Delivery: the pincode must fall in one of this branch's active zones
@@ -379,8 +403,9 @@ export class OrdersService {
           heldForPayment: options.heldForPayment ?? false,
           tableId: dto.tableId,
           guestCount: dto.guestCount,
-          customerId: dto.customerId,
-          guestName: dto.guestName,
+          customerId: resolvedCustomerId,
+          guestName: resolvedGuestName,
+          couponCode: validatedCouponCode,
           notes: dto.notes,
           clientRequestId: options.clientRequestId,
           ...(options.historical
@@ -755,7 +780,7 @@ export class OrdersService {
           'This order was just accepted or declined by someone else',
         );
       }
-      if (!this.isDeferred(order.scheduledFor ?? undefined)) {
+      if (!order.heldForPayment && !this.isDeferred(order.scheduledFor ?? undefined)) {
         await this.generateKots(tx, orderId, branchId, order.items);
       }
     });
@@ -1434,13 +1459,26 @@ export class OrdersService {
       }),
     );
     // Coupon / happy-hour discount, worked out on the bill's own subtotal and
-    // added to any manual discount. A bad coupon code throws here, before
-    // anything is charged.
-    const auto = await this.marketing.resolveCheckoutDiscount(
-      branchId,
-      round2(lines.reduce((sum, l) => sum + l.lineTotal, 0)),
-      adj.couponCode,
-    );
+    // added to any manual discount. A bad coupon code entered by staff throws here,
+    // before anything is charged. If a pre-saved self-order coupon expired in the
+    // meantime, fall back gracefully rather than blocking checkout.
+    const effectiveCoupon = adj.couponCode ?? (order.couponCode || undefined);
+    const subtotalVal = round2(lines.reduce((sum, l) => sum + l.lineTotal, 0));
+    let auto: Awaited<ReturnType<MarketingService['resolveCheckoutDiscount']>>;
+    try {
+      auto = await this.marketing.resolveCheckoutDiscount(
+        branchId,
+        subtotalVal,
+        effectiveCoupon,
+      );
+    } catch (err) {
+      if (adj.couponCode) throw err;
+      auto = await this.marketing.resolveCheckoutDiscount(
+        branchId,
+        subtotalVal,
+        undefined,
+      );
+    }
     // Points a guest asked to use when ordering online apply here unless staff
     // choose otherwise; they are capped at the balance so an out-of-date
     // request can never block taking payment.
@@ -1614,15 +1652,32 @@ export class OrdersService {
 
     // A customer can be attached at billing time instead of when the order
     // was opened — walk-ins don't need a name up front, staff can add one
-    // once the guest is ready to pay. Falls back to whatever was already on
-    // the order (e.g. attached via QR order or set at cart time).
+    // once the guest is ready to pay. When phone is provided, phone is the
+    // identity and the latest name updates the customer profile.
     let effectiveCustomerId = order.customerId;
-    if (!effectiveCustomerId && dto.customerId) {
+    let resolvedGuestName: string | undefined;
+    if (dto.customerPhone?.trim()) {
+      const upserted = await upsertCustomerByPhone(this.prisma, branchId, {
+        phone: dto.customerPhone,
+        name: dto.customerName,
+      });
+      if (upserted) {
+        effectiveCustomerId = upserted.id;
+        resolvedGuestName = upserted.name ?? dto.customerName?.trim() ?? undefined;
+      }
+    } else if (!effectiveCustomerId && dto.customerId) {
       const customer = await this.prisma.customer.findFirst({
         where: { id: dto.customerId, branchId },
       });
       if (!customer) throw new BadRequestException('Customer not found');
       effectiveCustomerId = customer.id;
+      if (dto.customerName?.trim() && dto.customerName.trim() !== customer.name) {
+        await this.prisma.customer.update({
+          where: { id: customer.id },
+          data: { name: dto.customerName.trim() },
+        });
+        resolvedGuestName = dto.customerName.trim();
+      }
     }
 
     const { bill, locked, paid, auto, pointsToRedeem } = await this.resolveBill(
@@ -1760,9 +1815,8 @@ export class OrdersService {
         const lockedFigures = locked
           ? {}
           : {
-            ...(effectiveCustomerId && !order.customerId
-              ? { customerId: effectiveCustomerId }
-              : {}),
+            ...(effectiveCustomerId ? { customerId: effectiveCustomerId } : {}),
+            ...(resolvedGuestName ? { guestName: resolvedGuestName } : {}),
             discountAmount: bill.discountAmount,
             discountType: entry?.type ?? null,
             discountValue: entry?.value ?? null,

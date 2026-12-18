@@ -1,17 +1,24 @@
-<#
+﻿<#
 .SYNOPSIS
-    Automated prerequisite check, install, build, and startup script for Urban Bite.
+    Smart, offline-aware prerequisite check, cached install/build, and launcher for UrbanBite.
 
 .DESCRIPTION
-    Dynamically inspects package.json and environment configuration, verifies or
-    installs Node.js and pnpm on Windows, installs workspace dependencies,
-    builds the project, and starts the development servers. Each major step
-    automatically retries once on failure.
+    First run: verifies Node.js & pnpm (installing if needed), checks internet access,
+    downloads workspace dependencies, initializes/seeds SQLite database, builds all apps,
+    starts backend & frontend, and opens the default browser automatically.
+
+    Subsequent runs: checks network status (online/offline), verifies local dependencies &
+    build timestamps, skips redundant downloads and slow rebuilds when nothing changed,
+    and launches immediately.
 #>
 [CmdletBinding()]
 param(
+    [switch]$ForceInstall,
+    [switch]$ForceBuild,
     [switch]$SkipInstall,
     [switch]$SkipBuild,
+    [switch]$Order,
+    [switch]$Prod,
     [switch]$NoBrowser,
     [switch]$DryRun
 )
@@ -65,6 +72,37 @@ function Refresh-SessionPath {
     $env:Path = ($combined -join ';')
 }
 
+function Test-CommandExists {
+    param([string]$Name)
+    return $null -ne (Get-Command $Name -ErrorAction SilentlyContinue)
+}
+
+function Test-InternetConnectivity {
+    # Fast TCP 443 check (< 2s) against npm registry and public DNS resolvers
+    $targets = @(
+        @{ Host = 'registry.npmjs.org'; Port = 443 },
+        @{ Host = '1.1.1.1'; Port = 443 },
+        @{ Host = '8.8.8.8'; Port = 443 }
+    )
+    foreach ($t in $targets) {
+        $client = $null
+        try {
+            $client = New-Object System.Net.Sockets.TcpClient
+            $async = $client.BeginConnect($t.Host, $t.Port, $null, $null)
+            if ($async.AsyncWaitHandle.WaitOne(1500, $false) -and $client.Connected) {
+                $client.EndConnect($async)
+                $client.Close()
+                return $true
+            }
+            $client.Close()
+        }
+        catch {
+            if ($client) { try { $client.Close() } catch {} }
+        }
+    }
+    return $false
+}
+
 function Invoke-WithRetry {
     param(
         [Parameter(Mandatory = $true)][string]$StepName,
@@ -93,12 +131,7 @@ function Invoke-WithRetry {
                 Write-Info "Retrying $StepName in $DelaySeconds second(s)..."
                 Start-Sleep -Seconds $DelaySeconds
                 if ($OnRetry) {
-                    try {
-                        & $OnRetry
-                    }
-                    catch {
-                        Write-Warn "Retry preparation warning: $($_.Exception.Message)"
-                    }
+                    try { & $OnRetry } catch { Write-Warn "Retry prep warning: $($_.Exception.Message)" }
                 }
             }
             else {
@@ -106,11 +139,6 @@ function Invoke-WithRetry {
             }
         }
     }
-}
-
-function Test-CommandExists {
-    param([string]$Name)
-    return $null -ne (Get-Command $Name -ErrorAction SilentlyContinue)
 }
 
 function Get-NodeVersion {
@@ -128,8 +156,151 @@ function Get-NodeVersion {
 function Test-NodeVersionSupported {
     param([version]$Version)
     if ($null -eq $Version) { return $false }
-    # Matches package.json engines.node: "^24.15.0 || >=26.0.0"
     return (($Version.Major -eq 24 -and $Version -ge [version]'24.15.0') -or ($Version.Major -ge 26))
+}
+
+function Get-InstallFingerprint {
+    $files = @(
+        'pnpm-lock.yaml',
+        'package.json',
+        'apps\backend\package.json',
+        'apps\web\package.json',
+        'packages\types\package.json'
+    )
+    $sb = New-Object System.Text.StringBuilder
+    foreach ($rel in $files) {
+        $full = Join-Path $ProjectRoot $rel
+        if (Test-Path -LiteralPath $full) {
+            $h = (Get-FileHash -LiteralPath $full -Algorithm SHA256).Hash
+            [void]$sb.Append("$rel`:$h;")
+        }
+    }
+    $bytes = [System.Text.Encoding]::UTF8.GetBytes($sb.ToString())
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        return ([System.BitConverter]::ToString($sha.ComputeHash($bytes))).Replace('-', '').ToLowerInvariant()
+    }
+    finally {
+        $sha.Dispose()
+    }
+}
+
+function Get-BuildFingerprint {
+    $dirs = @(
+        'packages\types\src',
+        'apps\backend\src',
+        'apps\backend\prisma',
+        'apps\web\app',
+        'apps\web\components',
+        'apps\web\hooks',
+        'apps\web\lib'
+    )
+    $singleFiles = @(
+        'packages\types\tsconfig.json',
+        'apps\backend\tsconfig.json',
+        'apps\backend\nest-cli.json',
+        'apps\web\next.config.ts',
+        'apps\web\tsconfig.json',
+        'pnpm-lock.yaml'
+    )
+    $maxTicks = 0L
+    $fileCount = 0
+
+    foreach ($rel in $dirs) {
+        $full = Join-Path $ProjectRoot $rel
+        if (Test-Path -LiteralPath $full) {
+            $items = Get-ChildItem -LiteralPath $full -Recurse -File -ErrorAction SilentlyContinue
+            foreach ($f in $items) {
+                $fileCount++
+                $ticks = $f.LastWriteTimeUtc.Ticks
+                if ($ticks -gt $maxTicks) { $maxTicks = $ticks }
+            }
+        }
+    }
+    foreach ($rel in $singleFiles) {
+        $full = Join-Path $ProjectRoot $rel
+        if (Test-Path -LiteralPath $full) {
+            $item = Get-Item -LiteralPath $full
+            $fileCount++
+            $ticks = $item.LastWriteTimeUtc.Ticks
+            if ($ticks -gt $maxTicks) { $maxTicks = $ticks }
+        }
+    }
+    return "$fileCount`:$maxTicks"
+}
+
+function Get-RunnerStatePath {
+    return (Join-Path $ProjectRoot 'node_modules\.urbanbite-runner-state.json')
+}
+
+function Read-RunnerState {
+    $path = Get-RunnerStatePath
+    if (-not (Test-Path -LiteralPath $path)) { return $null }
+    try {
+        return (Get-Content -LiteralPath $path -Raw | ConvertFrom-Json)
+    }
+    catch {
+        return $null
+    }
+}
+
+function Save-RunnerState {
+    param([string]$InstallHash, [string]$BuildStamp)
+    $path = Get-RunnerStatePath
+    $parent = Split-Path -Path $path -Parent
+    if (-not (Test-Path -LiteralPath $parent)) { return }
+    $obj = [PSCustomObject]@{
+        installHash = $InstallHash
+        buildStamp  = $BuildStamp
+        updatedAt   = (Get-Date).ToString('o')
+    }
+    $obj | ConvertTo-Json | Set-Content -LiteralPath $path -Encoding UTF8
+}
+
+function Test-DependenciesReady {
+    $required = @(
+        'node_modules',
+        'apps\backend\node_modules',
+        'apps\web\node_modules',
+        'packages\types\node_modules'
+    )
+    foreach ($rel in $required) {
+        if (-not (Test-Path -LiteralPath (Join-Path $ProjectRoot $rel))) {
+            return $false
+        }
+    }
+    $prismaCandidates = @(
+        'node_modules\.prisma\client\index.js',
+        'apps\backend\node_modules\.prisma\client\index.js'
+    )
+    foreach ($cand in $prismaCandidates) {
+        if (Test-Path -LiteralPath (Join-Path $ProjectRoot $cand)) {
+            return $true
+        }
+    }
+    $pnpmDir = Join-Path $ProjectRoot 'node_modules\.pnpm'
+    if (Test-Path -LiteralPath $pnpmDir) {
+        $match = Get-ChildItem -LiteralPath $pnpmDir -Filter '@prisma+client*' -Directory -ErrorAction SilentlyContinue |
+            ForEach-Object { Join-Path $_.FullName 'node_modules\.prisma\client\index.js' } |
+            Where-Object { Test-Path -LiteralPath $_ } |
+            Select-Object -First 1
+        if ($match) { return $true }
+    }
+    return $false
+}
+
+function Test-BuildArtifactsReady {
+    $requiredOutputs = @(
+        'packages\types\dist\index.js',
+        'apps\backend\dist\main.js',
+        'apps\web\.next\BUILD_ID'
+    )
+    foreach ($rel in $requiredOutputs) {
+        if (-not (Test-Path -LiteralPath (Join-Path $ProjectRoot $rel))) {
+            return $false
+        }
+    }
+    return $true
 }
 
 function Read-ProjectConfig {
@@ -165,86 +336,86 @@ function Read-ProjectConfig {
     return [PSCustomObject]@{
         Name         = if ($pkg.name) { $pkg.name } else { Split-Path $ProjectRoot -Leaf }
         Scripts      = $pkg.scripts
-        EnginesNode  = if ($pkg.engines -and $pkg.engines.node) { $pkg.engines.node } else { '>=22' }
-        PkgManager   = if ($pkg.packageManager) { $pkg.packageManager } else { 'pnpm' }
-        FrontendUrl  = $frontendUrl
+        EnginesNode  = if ($pkg.engines -and $pkg.engines.node) { $pkg.engines.node } else { '>=24.15.0' }
+        FrontendUrl  = $frontendUrl.TrimEnd('/')
         FrontendPort = $frontendPort
         BackendPort  = $backendPort
     }
 }
 
 function Ensure-Prerequisites {
-    param($Config)
+    param($Config, [bool]$IsOnline)
 
     Write-Step "Checking Prerequisites (Node.js & pnpm)"
 
     $nodeVersionObj = Get-NodeVersion
     if (-not (Test-NodeVersionSupported -Version $nodeVersionObj)) {
+        if (-not $IsOnline) {
+            throw "Internet connection required: Supported Node.js ($($Config.EnginesNode)) is not installed and cannot be downloaded while offline."
+        }
         if ($null -eq $nodeVersionObj) {
             Write-Warn "Node.js is not installed. Installing Node.js LTS via winget..."
         }
         else {
-            Write-Warn "Node.js v$nodeVersionObj detected (project expects $($Config.EnginesNode)). Installing/updating Node.js LTS via winget..."
+            Write-Warn "Node.js v$nodeVersionObj detected (project expects $($Config.EnginesNode)). Updating Node.js LTS..."
         }
 
         if (-not (Test-CommandExists 'winget')) {
-            throw "winget is not available. Please install Node.js ($($Config.EnginesNode)) manually from https://nodejs.org/ and re-run this script."
+            throw "winget is not available. Please install Node.js ($($Config.EnginesNode)) from https://nodejs.org/ and re-run."
         }
 
         Invoke-WithRetry -StepName "Install Node.js LTS" -Action {
             & winget install -e --id OpenJS.NodeJS.LTS --accept-package-agreements --accept-source-agreements
-        } -OnRetry {
-            Refresh-SessionPath
-        }
+        } -OnRetry { Refresh-SessionPath }
 
         Refresh-SessionPath
         $nodeVersionObj = Get-NodeVersion
         if ($null -eq $nodeVersionObj) {
-            throw "Node.js installation completed, but 'node' is still not on PATH. Please reopen your terminal and run this script again."
+            throw "Node.js installed, but 'node' is not in PATH yet. Reopen your terminal and run again."
         }
     }
 
-    $nodeVersion = (& node -v).Trim()
-    Write-Success "Node.js $nodeVersion detected"
+    Write-Success "Node.js $(& node -v) ready"
 
     if (-not (Test-CommandExists 'pnpm')) {
+        if (-not $IsOnline) {
+            throw "Internet connection required: 'pnpm' is missing and cannot be installed while offline."
+        }
         Write-Warn "pnpm is not installed. Installing pnpm..."
         Invoke-WithRetry -StepName "Install pnpm" -Action {
             if (Test-CommandExists 'corepack') {
                 try {
                     & corepack enable
-                    if ($LASTEXITCODE -eq 0 -and (Test-CommandExists 'pnpm')) {
-                        return
-                    }
+                    if ($LASTEXITCODE -eq 0 -and (Test-CommandExists 'pnpm')) { return }
                 }
                 catch {}
             }
-            if (-not (Test-CommandExists 'npm')) {
-                throw "npm is not available to install pnpm."
-            }
             & npm install -g pnpm
-        } -OnRetry {
-            Refresh-SessionPath
-        }
+        } -OnRetry { Refresh-SessionPath }
 
         Refresh-SessionPath
         if (-not (Test-CommandExists 'pnpm')) {
-            throw "pnpm installation completed, but 'pnpm' is still not on PATH. Please reopen your terminal and run this script again."
+            throw "pnpm installed, but not yet on PATH. Reopen your terminal and run again."
         }
     }
 
-    $pnpmVersion = (& pnpm -v).Trim()
-    Write-Success "pnpm $pnpmVersion detected"
+    Write-Success "pnpm $(& pnpm -v) ready"
 }
 
-function Test-PortInUse {
+function Get-PortProcessInfo {
     param([int]$Port)
     try {
-        $conn = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue
-        return $null -ne $conn
+        $conn = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($null -eq $conn) { return $null }
+        $proc = Get-Process -Id $conn.OwningProcess -ErrorAction SilentlyContinue
+        return [PSCustomObject]@{
+            Port = $Port
+            Pid  = $conn.OwningProcess
+            Name = if ($proc) { $proc.ProcessName } else { 'unknown' }
+        }
     }
     catch {
-        return $false
+        return $null
     }
 }
 
@@ -252,114 +423,193 @@ function Test-PortInUse {
 # Main Execution Flow
 # ==============================================================================
 try {
+    $stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
     $config = Read-ProjectConfig
 
-    Write-Host "============================================================" -ForegroundColor Cyan
-    Write-Host "  $($config.Name) - Automated Project Runner" -ForegroundColor White
-    Write-Host "  Root: $ProjectRoot" -ForegroundColor Gray
-    Write-Host "============================================================" -ForegroundColor Cyan
+    Write-Host "==================================================================" -ForegroundColor Cyan
+    Write-Host "  UrbanBite - Smart Project Runner (Road No 123, Dhaka)" -ForegroundColor White
+    Write-Host "  Root : $ProjectRoot" -ForegroundColor Gray
+    Write-Host "==================================================================" -ForegroundColor Cyan
 
-    # 1. Prerequisites
-    Ensure-Prerequisites -Config $config
-
-    # 2. Install dependencies
-    if (-not $SkipInstall) {
-        Write-Step "Installing Project Dependencies (pnpm install)"
-        Invoke-WithRetry -StepName "pnpm install" -Action {
-            & pnpm install
-        } -OnRetry {
-            Refresh-SessionPath
-        }
-        Write-Success "Dependencies installed and workspace postinstall completed"
+    # 1. Online / Offline Check
+    Write-Step "Checking Network Connectivity"
+    $isOnline = Test-InternetConnectivity
+    if ($isOnline) {
+        Write-Success "Status: ONLINE (internet connection verified)"
     }
     else {
-        Write-Info "Skipping dependency installation (-SkipInstall)"
+        Write-Warn "Status: OFFLINE (no internet detected — using cached local resources & offline validation)"
     }
 
-    # 3. Build project
-    if (-not $SkipBuild -and $config.Scripts.PSObject.Properties['build']) {
-        Write-Step "Building Project (pnpm build)"
-        Invoke-WithRetry -StepName "pnpm build" -Action {
-            & pnpm build
-        }
-        Write-Success "Project built successfully"
+    # 2. Node & pnpm Prerequisites
+    Ensure-Prerequisites -Config $config -IsOnline $isOnline
+
+    # 3. Smart Dependency Verification (Download only on first run or lockfile change)
+    $state = Read-RunnerState
+    $installHash = Get-InstallFingerprint
+    $depsReady = Test-DependenciesReady
+    $installStampValid = ($null -ne $state) -and ($state.installHash -eq $installHash) -and $depsReady
+
+    if ($SkipInstall) {
+        Write-Info "Skipping dependency check (-SkipInstall)"
     }
-    elseif ($SkipBuild) {
+    elseif (-not $ForceInstall -and $installStampValid) {
+        Write-Step "Checking Workspace Dependencies"
+        Write-Success "Already downloaded and up to date — skipping 'pnpm install'"
+    }
+    else {
+        Write-Step "Installing Workspace Dependencies"
+        if (-not $isOnline) {
+            Write-Warn "Offline mode: attempting install from local pnpm store (--offline)..."
+            $global:LASTEXITCODE = 0
+            & pnpm install --offline
+            if ($LASTEXITCODE -ne 0) {
+                throw "Internet connection required: Dependencies are missing or lockfile changed, and offline install failed. Connect to the internet and re-run."
+            }
+            Write-Success "Dependencies restored from local offline store"
+        }
+        else {
+            Invoke-WithRetry -StepName "pnpm install" -Action {
+                & pnpm install
+            } -OnRetry { Refresh-SessionPath }
+            Write-Success "Dependencies downloaded and workspace postinstall completed"
+        }
+        $depsReady = Test-DependenciesReady
+        Save-RunnerState -InstallHash $installHash -BuildStamp $(if ($state) { $state.buildStamp } else { '' })
+        $state = Read-RunnerState
+    }
+
+    # 4. Ensure Environment, SQLite DB & Seed (via optimized bootstrap)
+    Write-Step "Validating Environment & Database"
+    & node (Join-Path $ProjectRoot 'scripts\bootstrap.mjs')
+    if ($LASTEXITCODE -ne 0) {
+        throw "Database bootstrap failed with exit code $LASTEXITCODE."
+    }
+    Write-Success "Environment, SQLite database, and seed verified"
+
+    # 5. Smart Incremental Build Validation
+    $buildStamp = Get-BuildFingerprint
+    $buildsReady = Test-BuildArtifactsReady
+    $buildStampValid = ($null -ne $state) -and ($state.buildStamp -eq $buildStamp) -and $buildsReady
+
+    if ($SkipBuild) {
         Write-Info "Skipping build (-SkipBuild)"
     }
-
-    # 4. Run project
-    if (-not $config.Scripts.PSObject.Properties['dev']) {
-        throw "No 'dev' script found in package.json."
+    elseif (-not $ForceBuild -and $buildStampValid) {
+        Write-Step "Checking Project Build"
+        Write-Success "Build artifacts verified & unchanged — skipping rebuild"
+    }
+    else {
+        Write-Step "Building Project (pnpm build)"
+        try {
+            Invoke-WithRetry -StepName "pnpm build" -MaxRetries $(if ($isOnline) { 1 } else { 0 }) -Action {
+                & pnpm build
+            }
+        }
+        catch {
+            if (-not $isOnline) {
+                throw "Build failed while OFFLINE. If packages or native binaries are missing, connect to the internet and run with -ForceInstall. Details: $($_.Exception.Message)"
+            }
+            throw
+        }
+        Save-RunnerState -InstallHash $installHash -BuildStamp $buildStamp
+        Write-Success "All packages & apps built cleanly"
     }
 
-    Write-Step "Starting Project (pnpm dev)"
-    if (Test-PortInUse -Port $config.FrontendPort) {
-        Write-Warn "Port $($config.FrontendPort) is already in use. Another frontend instance may be running."
-    }
-    if (Test-PortInUse -Port $config.BackendPort) {
-        Write-Warn "Port $($config.BackendPort) is already in use. Another backend instance may be running."
-    }
+    # 6. Pre-launch Port Validation & URLs
+    $openPath = if ($Order) { '/order' } else { '/login' }
+    $targetBrowserUrl = "$($config.FrontendUrl)$openPath"
 
-    Write-Info "Frontend URL : $($config.FrontendUrl)"
-    Write-Info "Backend Port : $($config.BackendPort)"
-    Write-Info "Press Ctrl + C to stop the servers."
+    $feOwner = Get-PortProcessInfo -Port $config.FrontendPort
+    $beOwner = Get-PortProcessInfo -Port $config.BackendPort
+
+    Write-Step "Starting UrbanBite Servers"
+    Write-Info "Mode            : $(if ($Prod) { 'Production (pre-built)' } else { 'Development (hot reload)' })"
+    Write-Info "Network         : $(if ($isOnline) { 'Online' } else { 'Offline' })"
+    Write-Info "Staff Login     : $($config.FrontendUrl)/login"
+    Write-Info "Homepage        : $($config.FrontendUrl)/"
+    Write-Info "Self-Order (QR) : $($config.FrontendUrl)/order"
+    Write-Info "Customer Screen : $($config.FrontendUrl)/customer-display"
+    Write-Info "Kitchen (KDS)   : $($config.FrontendUrl)/kds"
+    Write-Info "Setup completed in $([math]::Round($stopwatch.Elapsed.TotalSeconds, 1))s"
 
     if ($DryRun) {
-        Write-Success "DryRun completed. Skipping 'pnpm dev' startup."
+        if ($null -ne $feOwner -or $null -ne $beOwner) {
+            $busy = if ($null -ne $feOwner) { $feOwner } else { $beOwner }
+            Write-Warn "Port $($busy.Port) is currently occupied by '$($busy.Name)' (PID $($busy.Pid))."
+        }
+        Write-Success "DryRun validation passed cleanly."
         exit 0
     }
 
-    $browserJob = $null
-    if (-not $NoBrowser) {
-        Write-Info "Browser will open automatically at $($config.FrontendUrl) once the frontend is ready."
-        $browserJob = Start-Job -ScriptBlock {
-            param($url, $port)
-            $deadline = (Get-Date).AddSeconds(120)
-            $ready = $false
-            while ((Get-Date) -lt $deadline) {
-                try {
-                    $client = New-Object System.Net.Sockets.TcpClient
-                    $async = $client.BeginConnect('127.0.0.1', $port, $null, $null)
-                    if ($async.AsyncWaitHandle.WaitOne(500, $false) -and $client.Connected) {
-                        $client.EndConnect($async)
-                        $client.Close()
-                        $ready = $true
-                        break
-                    }
-                    $client.Close()
-                }
-                catch {}
-                Start-Sleep -Seconds 1
-            }
-            if ($ready) {
-                Start-Process $url
-            }
-        } -ArgumentList $config.FrontendUrl, $config.FrontendPort
+    if ($null -ne $feOwner -and $null -ne $beOwner) {
+        Write-Success "Servers are already listening (Frontend PID $($feOwner.Pid), Backend PID $($beOwner.Pid))."
+        if (-not $NoBrowser) {
+            Write-Info "Opening default browser at $targetBrowserUrl..."
+            Start-Process $targetBrowserUrl
+        }
+        exit 0
+    }
+    elseif ($null -ne $feOwner -or $null -ne $beOwner) {
+        $busy = if ($null -ne $feOwner) { $feOwner } else { $beOwner }
+        throw "Port $($busy.Port) is already in use by process '$($busy.Name)' (PID $($busy.Pid)). Run 'Stop-Process -Id $($busy.Pid) -Force' or close that window and try again."
     }
 
-    # Retry dev startup once only if it fails immediately (e.g., < 15 seconds)
+    Write-Info "Press Ctrl + C to stop both servers."
+
+    $browserJob = $null
+    if (-not $NoBrowser) {
+        Write-Info "Default browser will open automatically at $targetBrowserUrl once ready..."
+        $browserJob = Start-Job -ScriptBlock {
+            param($url, $fePort, $bePort)
+            $deadline = (Get-Date).AddSeconds(120)
+            $feReady = $false
+            $beReady = $false
+            while ((Get-Date) -lt $deadline) {
+                foreach ($check in @(@{ Port = $fePort; IsFe = $true }, @{ Port = $bePort; IsFe = $false })) {
+                    $c = $null
+                    try {
+                        $c = New-Object System.Net.Sockets.TcpClient
+                        $a = $c.BeginConnect('127.0.0.1', $check.Port, $null, $null)
+                        if ($a.AsyncWaitHandle.WaitOne(400, $false) -and $c.Connected) {
+                            $c.EndConnect($a)
+                            if ($check.IsFe) { $feReady = $true } else { $beReady = $true }
+                        }
+                        $c.Close()
+                    }
+                    catch {
+                        if ($c) { try { $c.Close() } catch {} }
+                    }
+                }
+                if ($feReady -and $beReady) {
+                    Start-Sleep -Milliseconds 600
+                    Start-Process $url
+                    break
+                }
+                Start-Sleep -Milliseconds 700
+            }
+        } -ArgumentList $targetBrowserUrl, $config.FrontendPort, $config.BackendPort
+    }
+
     try {
-        $devAttempt = 0
-        while ($devAttempt -lt 2) {
-            $devAttempt++
-            $global:LASTEXITCODE = 0
-            $startedAt = Get-Date
-            & pnpm dev
-            $exitCode = $LASTEXITCODE
-            $elapsed = (Get-Date) - $startedAt
-
-            if ($exitCode -eq 0) {
-                break
+        if ($Prod) {
+            $backendJob = Start-Job -ScriptBlock {
+                param($rootDir)
+                Set-Location -LiteralPath (Join-Path $rootDir 'apps\backend')
+                & node dist\main.js
+            } -ArgumentList $ProjectRoot
+            try {
+                Set-Location -LiteralPath (Join-Path $ProjectRoot 'apps\web')
+                & pnpm start
             }
-
-            if ($devAttempt -lt 2 -and $elapsed.TotalSeconds -lt 15) {
-                Write-Warn "Development server exited early with code $exitCode. Retrying once in 2 seconds..."
-                Start-Sleep -Seconds 2
+            finally {
+                Stop-Job -Job $backendJob -ErrorAction SilentlyContinue
+                Remove-Job -Job $backendJob -Force -ErrorAction SilentlyContinue
+                Set-Location -LiteralPath $ProjectRoot
             }
-            else {
-                throw "pnpm dev exited with code $exitCode."
-            }
+        }
+        else {
+            & pnpm exec turbo run dev
         }
     }
     finally {
@@ -370,6 +620,7 @@ try {
     }
 }
 catch {
+    Write-Host ""
     Write-Err $_.Exception.Message
     exit 1
 }

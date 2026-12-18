@@ -49,6 +49,16 @@ const NO_ADAPTER = 'No Urban Bite integration yet: listed for reference only.';
 
 export const BUILTIN_CATALOG: CatalogSeed[] = [
   {
+    key: 'sslcommerz',
+    name: 'SSLCommerz',
+    countries: ['BD'],
+    integration: 'SSLCommerz Hosted Checkout (Sandbox & Live)',
+    docsUrl: 'https://developer.sslcommerz.com/doc/v4/',
+    adapter: 'sslcommerz',
+    notes: 'Supports bKash, Nagad, Rocket, Visa, Mastercard & Net Banking in Bangladesh.',
+    sources: ['https://developer.sslcommerz.com/doc/v4/'],
+  },
+  {
     key: 'razorpay',
     name: 'Razorpay',
     countries: ['IN'],

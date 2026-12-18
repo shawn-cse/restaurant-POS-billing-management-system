@@ -65,7 +65,6 @@ describe('dashboard sales policy', () => {
     'WAITER',
     'KITCHEN_STAFF',
     'CHEF',
-    'BARTENDER',
     'DELIVERY_STAFF',
     'INVENTORY_MANAGER',
     'RESTAURANT_MANAGER',

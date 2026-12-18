@@ -1,10 +1,12 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import type {
   CustomerAddressDto,
   CustomerAddressUpdateDto,
   CustomerDto,
 } from '@urbanbite/types';
 import { PrismaService } from '../../prisma/prisma.service';
+import { upsertCustomerByPhone } from './customer-identity';
 
 @Injectable()
 export class CustomersService {
@@ -24,8 +26,22 @@ export class CustomersService {
           }
           : {}),
       },
+      include: { _count: { select: { orders: true } } },
       orderBy: { createdAt: 'desc' },
     });
+  }
+
+  /**
+   * Phone number is the customer identity in a branch:
+   * - First order with phone + name creates the customer record.
+   * - Subsequent orders with the same phone update the customer's name to the latest name provided.
+   */
+  upsertByPhone(
+    branchId: string,
+    input: { phone: string; name?: string | null; email?: string | null },
+    tx?: Prisma.TransactionClient,
+  ) {
+    return upsertCustomerByPhone(tx ?? this.prisma, branchId, input);
   }
 
   async getById(branchId: string, id: string) {
@@ -51,7 +67,31 @@ export class CustomersService {
     return customer;
   }
 
-  create(branchId: string, dto: CustomerDto) {
+  async create(branchId: string, dto: CustomerDto) {
+    if (dto.phone?.trim()) {
+      const existingOrCreated = await this.upsertByPhone(branchId, {
+        phone: dto.phone,
+        name: dto.name,
+        email: dto.email,
+      });
+      if (existingOrCreated) {
+        const extra: Prisma.CustomerUpdateInput = {};
+        if (dto.address !== undefined) extra.address = dto.address;
+        if (dto.birthday !== undefined) extra.birthday = dto.birthday;
+        if (dto.anniversary !== undefined) extra.anniversary = dto.anniversary;
+        if (dto.allergies !== undefined) extra.allergies = dto.allergies;
+        if (dto.notes !== undefined) extra.notes = dto.notes;
+        if (dto.marketingOptOut !== undefined)
+          extra.marketingOptOut = dto.marketingOptOut;
+        if (Object.keys(extra).length > 0) {
+          return this.prisma.customer.update({
+            where: { id: existingOrCreated.id },
+            data: extra,
+          });
+        }
+        return existingOrCreated;
+      }
+    }
     return this.prisma.customer.create({ data: { ...dto, branchId } });
   }
 

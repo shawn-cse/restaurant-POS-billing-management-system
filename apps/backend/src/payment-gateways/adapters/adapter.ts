@@ -89,6 +89,8 @@ export interface PaymentGatewayAdapter {
   readonly fields: GatewayField[];
   /** Cashfree-style providers insist on a payer phone. */
   readonly requiresCustomerPhone?: boolean;
+  /** Sandbox gateways like SSLCommerz Sandbox settle orders in TEST mode for end-to-end verification. */
+  readonly settleInTestMode?: boolean;
   /** Honest list of what is not implemented. */
   readonly limitations: string[];
   /**

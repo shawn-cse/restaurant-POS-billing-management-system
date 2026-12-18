@@ -9,13 +9,14 @@ import {
   Post,
   Query,
   Req,
+  Res,
   UnauthorizedException,
   UsePipes,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { SessionUser } from '@urbanbite/types';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { AuditAction } from '../audit/audit-action';
 import { Auth } from '../common/decorators/auth.decorator';
@@ -162,5 +163,42 @@ export class GatewayPaymentsPublicController {
   @Get('return-status/:id')
   status(@Param('id') id: string) {
     return this.svc.publicStatus(id);
+  }
+
+  // SSLCommerz posts form fields to success_url / fail_url / cancel_url.
+  // Re-verify server-to-server, then redirect the customer's browser cleanly to /pay/return.
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @Post('sslcommerz/callback/:outcome')
+  async sslcommerzCallbackPost(
+    @Param('outcome') outcome: string,
+    @Query('gp') gpQuery: string | undefined,
+    @Body() body: Record<string, unknown> | undefined,
+    @Req() req: Request & { rawBody?: Buffer },
+    @Res() res: Response,
+  ) {
+    let gp = gpQuery ?? '';
+    if (!gp && body && typeof body.tran_id === 'string') gp = body.tran_id;
+    if (!gp && body && typeof body.value_a === 'string') gp = body.value_a;
+    if (!gp && req.rawBody) {
+      const params = new URLSearchParams(req.rawBody.toString('utf8'));
+      gp = params.get('tran_id') ?? params.get('value_a') ?? '';
+    }
+    await this.svc.handleSslCommerzCallback(outcome, gp);
+    const target = `/pay/return?gp=${encodeURIComponent(gp)}&outcome=${encodeURIComponent(outcome)}`;
+    res.redirect(303, target);
+  }
+
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @Get('sslcommerz/callback/:outcome')
+  async sslcommerzCallbackGet(
+    @Param('outcome') outcome: string,
+    @Query('gp') gpQuery: string | undefined,
+    @Query('tran_id') tranId: string | undefined,
+    @Res() res: Response,
+  ) {
+    const gp = gpQuery ?? tranId ?? '';
+    await this.svc.handleSslCommerzCallback(outcome, gp);
+    const target = `/pay/return?gp=${encodeURIComponent(gp)}&outcome=${encodeURIComponent(outcome)}`;
+    res.redirect(303, target);
   }
 }

@@ -377,4 +377,102 @@ export class MarketingService {
     });
     return new BadRequestException(message);
   }
+
+  // --- Loyalty & Rewards ---------------------------------------------------
+
+  async getLoyaltyOverview(branchId: string) {
+    const branch = await this.prisma.branch.findUniqueOrThrow({
+      where: { id: branchId },
+      include: { restaurant: true },
+    });
+    const r = branch.restaurant;
+    const [customers, ledger] = await Promise.all([
+      this.prisma.customer.findMany({
+        where: { branchId },
+        orderBy: [{ loyaltyPoints: 'desc' }, { createdAt: 'desc' }],
+        take: 100,
+        select: {
+          id: true,
+          name: true,
+          phone: true,
+          loyaltyPoints: true,
+          walletBalance: true,
+          _count: { select: { orders: true } },
+        },
+      }),
+      this.prisma.pointsLedger.findMany({
+        where: { branchId },
+        orderBy: { createdAt: 'desc' },
+        take: 30,
+        include: {
+          customer: { select: { id: true, name: true, phone: true } },
+        },
+      }),
+    ]);
+    return {
+      config: {
+        loyaltyPointValue: Number(r.loyaltyPointValue),
+        loyaltyEarnPerCurrency: r.loyaltyEarnPerCurrency,
+        referralEnabled: r.referralEnabled,
+        referralSharerPoints: r.referralSharerPoints,
+        referralReferredPoints: r.referralReferredPoints,
+        referralMinPurchase: Number(r.referralMinPurchase),
+        currency: r.currency,
+      },
+      totalPointsOutstanding: customers.reduce(
+        (sum, c) => sum + c.loyaltyPoints,
+        0,
+      ),
+      customers,
+      ledger,
+    };
+  }
+
+  async updateLoyaltySettings(
+    branchId: string,
+    input: {
+      loyaltyPointValue?: number;
+      loyaltyEarnPerCurrency?: number;
+      referralEnabled?: boolean;
+      referralSharerPoints?: number;
+      referralReferredPoints?: number;
+      referralMinPurchase?: number;
+    },
+  ) {
+    const branch = await this.prisma.branch.findUniqueOrThrow({
+      where: { id: branchId },
+      select: { restaurantId: true },
+    });
+    const updated = await this.prisma.restaurant.update({
+      where: { id: branch.restaurantId },
+      data: {
+        ...(input.loyaltyPointValue !== undefined
+          ? { loyaltyPointValue: input.loyaltyPointValue }
+          : {}),
+        ...(input.loyaltyEarnPerCurrency !== undefined
+          ? { loyaltyEarnPerCurrency: input.loyaltyEarnPerCurrency }
+          : {}),
+        ...(input.referralEnabled !== undefined
+          ? { referralEnabled: input.referralEnabled }
+          : {}),
+        ...(input.referralSharerPoints !== undefined
+          ? { referralSharerPoints: input.referralSharerPoints }
+          : {}),
+        ...(input.referralReferredPoints !== undefined
+          ? { referralReferredPoints: input.referralReferredPoints }
+          : {}),
+        ...(input.referralMinPurchase !== undefined
+          ? { referralMinPurchase: input.referralMinPurchase }
+          : {}),
+      },
+    });
+    return {
+      loyaltyPointValue: Number(updated.loyaltyPointValue),
+      loyaltyEarnPerCurrency: updated.loyaltyEarnPerCurrency,
+      referralEnabled: updated.referralEnabled,
+      referralSharerPoints: updated.referralSharerPoints,
+      referralReferredPoints: updated.referralReferredPoints,
+      referralMinPurchase: Number(updated.referralMinPurchase),
+    };
+  }
 }

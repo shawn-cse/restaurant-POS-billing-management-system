@@ -3,15 +3,21 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { loginSchema, type LoginDto } from "@urbanbite/types";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useForm } from "react-hook-form";
 import {
   AlertCircle,
   ChefHat,
   ClipboardList,
+  Copy,
+  ExternalLink,
   Loader2,
+  MonitorSmartphone,
+  QrCode,
   UtensilsCrossed,
 } from "lucide-react";
+import Link from "next/link";
+import { QRCodeSVG } from "qrcode.react";
 import { AuthRedirectGate } from "@/components/marketing/auth-redirect-gate";
 import { Logo } from "@/components/layout/logo";
 import { Button } from "@/components/ui/button";
@@ -25,6 +31,13 @@ export default function HomePage() {
   const router = useRouter();
   const login = useLogin();
   const [error, setError] = useState<string | null>(null);
+  const origin = useSyncExternalStore(
+    () => () => {},
+    () => window.location.origin,
+    () => "",
+  );
+  const [copied, setCopied] = useState(false);
+  const selfOrderUrl = origin ? `${origin}/order` : "/order";
 
   const {
     register,
@@ -82,6 +95,57 @@ export default function HomePage() {
         <p className="mx-auto mt-1.5 max-w-sm text-xs leading-5 text-muted-foreground sm:text-sm">
           Your home for orders, tables, kitchen tickets, inventory and daily operations.
         </p>
+
+        <p className="mt-1 text-xs text-muted-foreground">
+          Road No 123, Dhaka · Dine-in &amp; Takeaway
+        </p>
+
+        {/* Customer Self-Order QR & Links */}
+        <div className="mt-4 rounded-2xl border border-primary/25 bg-card/95 p-4 text-left shadow-sm">
+          <div className="flex flex-col items-center gap-4 sm:flex-row">
+            <div className="shrink-0 rounded-xl border border-border bg-white p-2 shadow-xs">
+              <QRCodeSVG value={selfOrderUrl} size={96} level="M" marginSize={1} />
+            </div>
+            <div className="min-w-0 flex-1 text-center sm:text-left">
+              <p className="flex items-center justify-center gap-1.5 text-sm font-semibold text-foreground sm:justify-start">
+                <QrCode className="h-4 w-4 text-primary" />
+                Customer Self-Order (No Account Needed)
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Scan the QR code or open the link to browse the menu, select a table or takeaway, and pay online or cash.
+              </p>
+              <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+                <Link
+                  href="/order"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground shadow-xs hover:opacity-95"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  Order Food
+                </Link>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void navigator.clipboard?.writeText(selfOrderUrl).then(() => {
+                      setCopied(true);
+                      setTimeout(() => setCopied(false), 1500);
+                    })
+                  }
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-2.5 text-xs font-medium text-foreground hover:bg-secondary"
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  {copied ? "Copied" : "Copy link"}
+                </button>
+                <Link
+                  href="/customer-display"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-2.5 text-xs font-medium text-foreground hover:bg-secondary"
+                >
+                  <MonitorSmartphone className="h-3.5 w-3.5" />
+                  Customer Display
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
 
         {/* Embedded Sign In Card */}
         <div className="mt-4 rounded-2xl border border-border bg-card/95 p-5 text-left shadow-sm backdrop-blur-sm sm:p-6">

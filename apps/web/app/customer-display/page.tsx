@@ -3,7 +3,7 @@
 import { type AdItem, screenFor } from "@urbanbite/types";
 import { useSearchParams } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { playPaymentReceived } from "@/lib/celebrate";
 import { subscribeDisplay, type DisplayState } from "@/lib/customer-display";
 import { formatCurrency } from "@/lib/format";
@@ -41,16 +41,147 @@ function Router() {
 
 // ---- the live order, payment and thank-you pictures (shared) --------------------------------------
 
-function Welcome() {
+interface DisplayBoard {
+  restaurantName: string;
+  branchName: string;
+  address: string;
+  currency: string;
+  preparing: { orderNumber: string; type: string; tableName: string | null }[];
+  ready: { orderNumber: string; type: string; tableName: string | null }[];
+}
+
+function useDisplayBoard(enabled: boolean) {
+  const [board, setBoard] = useState<DisplayBoard | null>(null);
+  useEffect(() => {
+    if (!enabled) return;
+    let active = true;
+    const load = async () => {
+      try {
+        const res = await fetch("/api/v1/public/display-board", { cache: "no-store" });
+        if (!res.ok) return;
+        const json = (await res.json()) as DisplayBoard;
+        if (active) setBoard(json);
+      } catch {
+        // Ignore transient network hiccups on the ambient display board.
+      }
+    };
+    void load();
+    const timer = setInterval(() => void load(), 4000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [enabled]);
+  return board;
+}
+
+function Welcome({ board }: { board: DisplayBoard | null }) {
+  const origin = useSyncExternalStore(
+    () => () => {},
+    () => window.location.origin,
+    () => "",
+  );
+  const orderUrl = origin ? `${origin}/order` : "";
+
   return (
-    <div className="m-auto text-center">
-      <p className="text-5xl font-semibold tracking-tight">Welcome</p>
-      <p className="mt-3 text-xl text-muted-foreground">Your order will appear here</p>
+    <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-between gap-8 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-6">
+        <div>
+          <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
+            {board?.restaurantName ?? "UrbanBite"}
+          </h1>
+          <p className="mt-1 text-lg text-muted-foreground">
+            {board?.address ?? "Road No 123, Dhaka"}
+          </p>
+        </div>
+        <div className="text-right">
+          <p className="text-sm font-medium uppercase tracking-widest text-primary">
+            Live Order Status
+          </p>
+          <p className="text-sm text-muted-foreground">
+            Orders update automatically in real time
+          </p>
+        </div>
+      </div>
+
+      <div className="grid flex-1 grid-cols-1 gap-6 lg:grid-cols-[1fr_1fr_300px]">
+        <section className="flex flex-col rounded-3xl border border-border bg-card p-6">
+          <h2 className="mb-4 text-xl font-semibold text-warning">Preparing</h2>
+          {board && board.preparing.length > 0 ? (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {board.preparing.map((o) => (
+                <div
+                  key={o.orderNumber}
+                  className="rounded-2xl border border-border bg-secondary/40 px-4 py-3 text-center"
+                >
+                  <p className="text-2xl font-bold tabular-nums">#{o.orderNumber}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {o.tableName ?? o.type.replaceAll("_", " ")}
+                  </p>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="m-auto text-sm text-muted-foreground">No orders currently preparing</p>
+          )}
+        </section>
+
+        <section className="flex flex-col rounded-3xl border border-success/40 bg-success/5 p-6">
+          <h2 className="mb-4 text-xl font-semibold text-success">Ready for Pickup / Serving</h2>
+          {board && board.ready.length > 0 ? (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {board.ready.map((o) => (
+                <div
+                  key={o.orderNumber}
+                  className="rounded-2xl border border-success/40 bg-success/15 px-4 py-3 text-center"
+                >
+                  <p className="text-2xl font-bold tabular-nums text-success">#{o.orderNumber}</p>
+                  <p className="mt-0.5 text-xs text-foreground/80">
+                    {o.tableName ?? o.type.replaceAll("_", " ")}
+                  </p>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="m-auto text-sm text-muted-foreground">Waiting for ready orders</p>
+          )}
+        </section>
+
+        <aside className="flex flex-col items-center justify-center gap-4 rounded-3xl border border-border bg-card p-6 text-center">
+          <p className="text-sm font-semibold uppercase tracking-wide text-primary">
+            Order From Your Phone
+          </p>
+          {orderUrl ? (
+            <div className="rounded-2xl bg-white p-4 shadow-sm">
+              <QRCodeSVG value={orderUrl} size={180} level="M" marginSize={1} />
+            </div>
+          ) : (
+            <div className="h-[212px] w-[212px] rounded-2xl bg-secondary" />
+          )}
+          <div>
+            <p className="text-sm font-medium text-foreground">Scan QR or visit</p>
+            <p className="mt-1 break-all font-mono text-xs text-muted-foreground">
+              {orderUrl || "/order"}
+            </p>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Dine-in &amp; Takeaway · Pay Online or Cash at Counter
+          </p>
+        </aside>
+      </div>
     </div>
   );
 }
 
-function OrderScreen({ state, currency }: { state: DisplayState; currency: string }) {
+function OrderScreen({
+  state,
+  currency,
+  board,
+}: {
+  state: DisplayState;
+  currency: string;
+  board: DisplayBoard | null;
+}) {
   const money = (v: number) => formatCurrency(v, currency);
   if (state.kind === "cart") {
     return (
@@ -94,7 +225,7 @@ function OrderScreen({ state, currency }: { state: DisplayState; currency: strin
       </div>
     );
   }
-  return <Welcome />;
+  return <Welcome board={board} />;
 }
 
 // ---- same browser as the till ---------------------------------------------------------------------------
@@ -102,12 +233,14 @@ function OrderScreen({ state, currency }: { state: DisplayState; currency: strin
 function LocalDisplay() {
   const [state, setState] = useState<DisplayState>({ kind: "idle" });
   useEffect(() => subscribeDisplay(setState), []);
+  const board = useDisplayBoard(state.kind === "idle");
+  const currency = board?.currency ?? "BDT";
 
   // Chime when the payment lands. Browsers only allow audio after a click on the page.
   const [soundOn, setSoundOn] = useState(false);
   useEffect(() => {
-    if (state.kind === "paid" && soundOn) playPaymentReceived(formatCurrency(state.total));
-  }, [state, soundOn]);
+    if (state.kind === "paid" && soundOn) playPaymentReceived(formatCurrency(state.total, currency));
+  }, [state, soundOn, currency]);
 
   // After "paid", fall back to the welcome screen for the next guest.
   useEffect(() => {
@@ -117,9 +250,9 @@ function LocalDisplay() {
   }, [state]);
 
   return (
-    <main className="relative flex min-h-screen flex-col bg-background p-10 text-foreground" onClick={() => setSoundOn(true)}>
-      {!soundOn && <p className="absolute right-4 top-4 rounded-full border border-border px-3 py-1 text-xs text-muted-foreground">Tap anywhere to enable payment sound</p>}
-      <OrderScreen state={state} currency="BDT" />
+    <main className="relative flex min-h-screen flex-col bg-background p-6 text-foreground sm:p-10" onClick={() => setSoundOn(true)}>
+      {!soundOn && <p className="fixed right-4 top-4 rounded-full border border-border bg-card/80 px-3 py-1 text-xs text-muted-foreground backdrop-blur">Tap anywhere to enable payment sound</p>}
+      <OrderScreen state={state} currency={currency} board={board} />
     </main>
   );
 }
@@ -173,7 +306,7 @@ function ServerDisplay({ token }: { token: string }) {
 
   return (
     <main className={`relative flex min-h-screen flex-col ${screen === "ads" ? "bg-black p-0" : "bg-background p-10 text-foreground"}`} data-screen-kind={screen}>
-      {screen === "ads" ? <AdLoop ads={view.ads} slide={view.terminal.adSlideSeconds} fit={view.terminal.adFit} /> : <OrderScreen state={view.state} currency={view.currency} />}
+      {screen === "ads" ? <AdLoop ads={view.ads} slide={view.terminal.adSlideSeconds} fit={view.terminal.adFit} /> : <OrderScreen state={view.state} currency={view.currency} board={null} />}
       {stale && (
         <p role="status" className="absolute bottom-3 right-3 rounded-full bg-amber-500/90 px-3 py-1 text-xs font-medium text-black">
           Reconnecting… showing the last picture
@@ -208,7 +341,7 @@ function AdLoop({ ads, slide, fit }: { ads: AdItem[]; slide: number; fit: "conta
     if (n && n.kind === "IMAGE") new Image().src = n.url;
   }, [i, list]);
 
-  if (!cur) return <Welcome />;
+  if (!cur) return <Welcome board={null} />;
   const cls = `h-screen w-screen ${fit === "cover" ? "object-cover" : "object-contain"}`;
   return cur.kind === "VIDEO" ? (
     <video key={cur.id + i} src={cur.url} className={cls} autoPlay muted playsInline onEnded={next} onError={() => setTimeout(next, 1500)} data-ad="video" />

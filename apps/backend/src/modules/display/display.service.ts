@@ -180,4 +180,104 @@ export class DisplayService {
       ads,
     };
   }
+
+  // Public order status board for customer display screens (no PII: order number, type, table, kitchen status only).
+  async publicBoard(branchId?: string) {
+    const branch = branchId
+      ? await this.prisma.branch.findFirst({
+          where: { id: branchId, isActive: true },
+          include: { restaurant: { select: { name: true, currency: true } } },
+        })
+      : await this.prisma.branch.findFirst({
+          where: { isActive: true },
+          orderBy: { createdAt: 'asc' },
+          include: { restaurant: { select: { name: true, currency: true } } },
+        });
+    if (!branch) {
+      return {
+        restaurantName: 'UrbanBite',
+        branchName: 'Main Branch',
+        address: 'Road No 123, Dhaka',
+        currency: 'BDT',
+        preparing: [],
+        ready: [],
+      };
+    }
+
+    const recentCutoff = new Date(Date.now() - 4 * 3600_000);
+    const kots = await this.prisma.kot.findMany({
+      where: {
+        order: {
+          branchId: branch.id,
+          heldForPayment: false,
+          status: { in: ['OPEN', 'BILLED', 'PAID'] },
+          createdAt: { gte: recentCutoff },
+        },
+        status: { in: ['NEW', 'ACCEPTED', 'PREPARING', 'READY'] },
+      },
+      select: {
+        id: true,
+        orderId: true,
+        status: true,
+        order: {
+          select: {
+            orderNumber: true,
+            type: true,
+            table: { select: { number: true, name: true } },
+          },
+        },
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+
+    const byOrder = new Map<
+      string,
+      {
+        orderId: string;
+        orderNumber: string;
+        type: string;
+        tableName: string | null;
+        statuses: string[];
+      }
+    >();
+    for (const k of kots) {
+      const existing = byOrder.get(k.orderId);
+      const tableName = k.order.table
+        ? (k.order.table.name ?? `Table ${k.order.table.number}`)
+        : null;
+      if (existing) {
+        existing.statuses.push(k.status);
+      } else {
+        byOrder.set(k.orderId, {
+          orderId: k.orderId,
+          orderNumber: k.order.orderNumber,
+          type: k.order.type,
+          tableName,
+          statuses: [k.status],
+        });
+      }
+    }
+
+    const preparing: { orderNumber: string; type: string; tableName: string | null }[] = [];
+    const ready: { orderNumber: string; type: string; tableName: string | null }[] = [];
+    for (const entry of byOrder.values()) {
+      const allReady = entry.statuses.every((s) => s === 'READY');
+      const row = {
+        orderNumber: entry.orderNumber,
+        type: entry.type,
+        tableName: entry.tableName,
+      };
+      if (allReady) ready.push(row);
+      else preparing.push(row);
+    }
+
+    return {
+      restaurantName: branch.restaurant.name,
+      branchName: branch.name,
+      address: branch.address ?? 'Road No 123, Dhaka',
+      currency: branch.restaurant.currency,
+      preparing: preparing.slice(0, 12),
+      ready: ready.slice(0, 12),
+    };
+  }
 }

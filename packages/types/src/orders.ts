@@ -92,12 +92,23 @@ export const deliveryStatusUpdateSchema = z.object({
   status: deliveryStatusSchema,
 });
 
+const optionalPhone = z
+  .string()
+  .trim()
+  .min(3, "Phone number must be at least 3 characters")
+  .max(20, "Phone number is too long")
+  .regex(/^[+0-9 ()-]+$/, "Enter a valid phone number")
+  .optional();
+
 export const createOrderSchema = z.object({
   type: orderTypeSchema.default("DINE_IN"),
   tableId: z.string().optional(),
   guestCount: z.number().int().positive().optional(),
   customerId: z.string().optional(),
+  customerName: z.string().trim().min(1).max(80).optional(),
+  customerPhone: optionalPhone,
   guestName: z.string().trim().min(1).max(60).optional(),
+  couponCode: z.string().trim().min(3).max(24).optional(),
   notes: z.string().optional(),
   // Required when type is DELIVERY (validated against the branch's zones).
   delivery: deliveryInfoSchema.optional(),
@@ -116,6 +127,8 @@ export type AddOrderItemsDto = z.infer<typeof addOrderItemsSchema>;
 // only way staff can tell whose order this is (shown on KDS/order lists).
 export const publicOrderSchema = z.object({
   guestName: z.string().trim().min(1, "Please enter your name").max(60),
+  customerPhone: optionalPhone,
+  couponCode: z.string().trim().min(3).max(24).optional(),
   items: z.array(cartItemSchema).min(1),
   // How the guest will pay. Omitted = the older behaviour (no payment choice).
   payment: z.enum(["CASH", "ONLINE"]).optional(),
@@ -124,6 +137,37 @@ export const publicOrderSchema = z.object({
   idempotencyKey: z.string().trim().min(8).max(80).optional(),
 });
 export type PublicOrderDto = z.infer<typeof publicOrderSchema>;
+
+// Restaurant-wide customer self-ordering (via QR / link on login or front page).
+// No account required: phone number identifies the customer and latest name updates it.
+export const publicSelfOrderSchema = z
+  .object({
+    orderType: z.enum(["DINE_IN", "TAKEAWAY"]),
+    tableId: z.string().min(1).optional(),
+    customerName: z.string().trim().min(1, "Please enter your name").max(80),
+    customerPhone: z
+      .string()
+      .trim()
+      .min(3, "Please enter a valid phone number (at least 3 digits)")
+      .max(20, "Phone number is too long")
+      .regex(/^[+0-9 ()-]+$/, "Enter a valid phone number"),
+    items: z.array(cartItemSchema).min(1, "Please select at least one item"),
+    payment: z.enum(["CASH", "ONLINE"]).default("CASH"),
+    couponCode: z.string().trim().min(3).max(24).optional(),
+    notes: z.string().trim().max(300).optional(),
+    idempotencyKey: z.string().trim().min(8).max(80).optional(),
+  })
+  .refine((v) => v.orderType !== "DINE_IN" || !!v.tableId, {
+    message: "Please select a table for dine-in orders",
+    path: ["tableId"],
+  });
+export type PublicSelfOrderDto = z.infer<typeof publicSelfOrderSchema>;
+
+export const publicSelfOrderPreviewSchema = z.object({
+  items: z.array(cartItemSchema).min(1),
+  couponCode: z.string().trim().min(3).max(24).optional(),
+});
+export type PublicSelfOrderPreviewDto = z.infer<typeof publicSelfOrderPreviewSchema>;
 
 // Self-service kiosk order. No name or any other personal data is collected.
 // requestId is a client-generated idempotency key: the kiosk keeps the same
@@ -168,6 +212,8 @@ export const checkoutSchema = z.object({
   // Why a manual discount was given; stored on the order.
   discountReason: z.string().trim().min(1).max(200).optional(),
   customerId: z.string().optional(),
+  customerName: z.string().trim().min(1).max(80).optional(),
+  customerPhone: optionalPhone,
   giftCardCode: z.string().optional(),
   payments: z
     .array(

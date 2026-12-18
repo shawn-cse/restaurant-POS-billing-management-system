@@ -44,7 +44,7 @@ export class GatewayPaymentsService {
 
   /** Public base URL for redirects and webhooks. A caller-supplied origin is only honoured if it is in CORS_ORIGIN. */
   baseUrl(requestOrigin?: string): string {
-    const allowed = (process.env.CORS_ORIGIN ?? 'http://localhost:1995')
+    const allowed = (process.env.CORS_ORIGIN ?? 'http://localhost:3000')
       .split(',')
       .map((s) => s.trim().replace(/\/$/, ''))
       .filter(Boolean);
@@ -248,6 +248,13 @@ export class GatewayPaymentsService {
       });
       return this.present(p);
     }
+    if (remote.state === 'FAILED') {
+      p = await this.prisma.gatewayPayment.update({
+        where: { id: p.id },
+        data: { status: 'FAILED', note: 'Payment failed at gateway' },
+      });
+      return this.present(p);
+    }
     if (remote.state !== 'PAID') return this.present(p);
 
     // Paid: it must be exactly what we asked for, in the currency we asked for.
@@ -266,12 +273,22 @@ export class GatewayPaymentsService {
       });
       return this.present(p);
     }
-    return this.present(await this.apply(p, remote.providerPaymentId ?? null));
+    return this.present(
+      await this.apply(
+        p,
+        remote.providerPaymentId ?? null,
+        !!adapter.settleInTestMode,
+      ),
+    );
   }
 
   /** Settles the order once, however many times this is reached. */
-  private async apply(p: GatewayPayment, providerPaymentId: string | null) {
-    if (p.mode === 'TEST') {
+  private async apply(
+    p: GatewayPayment,
+    providerPaymentId: string | null,
+    settleInTestMode = false,
+  ) {
+    if (p.mode === 'TEST' && !settleInTestMode) {
       // A test payment proves the wiring but moved no money, so it must not
       // mark a real order as paid.
       return this.prisma.gatewayPayment.update({
@@ -685,7 +702,37 @@ export class GatewayPaymentsService {
   async publicStatus(id: string) {
     const p = await this.refresh(id).catch(() => null);
     if (!p) throw new NotFoundException('Payment not found');
-    return { status: p.status, test: p.mode === 'TEST' };
+    const order = await this.prisma.order.findUnique({
+      where: { id: p.orderId },
+      select: { id: true, orderNumber: true, type: true },
+    });
+    return {
+      status: p.status,
+      test: p.mode === 'TEST',
+      orderId: p.orderId,
+      orderNumber: order?.orderNumber ?? null,
+    };
+  }
+
+  /** Handles SSLCommerz browser redirect callbacks (POST/GET) and re-validates server-to-server. */
+  async handleSslCommerzCallback(outcome: string, gpId: string) {
+    if (!gpId) return;
+    this.lastFetch.delete(gpId);
+    const refreshed = await this.refresh(gpId).catch(() => null);
+    if (!refreshed) return;
+    if (refreshed.status === 'CREATED') {
+      if (outcome === 'fail') {
+        await this.prisma.gatewayPayment.update({
+          where: { id: gpId },
+          data: { status: 'FAILED', note: 'Payment failed on SSLCommerz' },
+        });
+      } else if (outcome === 'cancel') {
+        await this.prisma.gatewayPayment.update({
+          where: { id: gpId },
+          data: { status: 'EXPIRED', note: 'Payment cancelled by customer' },
+        });
+      }
+    }
   }
 
   private present(p: GatewayPayment) {

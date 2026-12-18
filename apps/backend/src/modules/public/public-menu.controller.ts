@@ -44,13 +44,17 @@ export class PublicMenuController {
     @Headers('x-table-session') sessionToken?: string,
     @Headers('x-table-access') accessToken?: string,
   ) {
-    const { items, guestName, payment, idempotencyKey } = body as {
+    const { items, guestName, customerPhone, couponCode, payment, idempotencyKey } = body as {
       items: never;
       guestName: string;
+      customerPhone?: string;
+      couponCode?: string;
       payment?: 'CASH' | 'ONLINE';
       idempotencyKey?: string;
     };
     return this.publicMenuService.createOrder(qrToken, items, guestName, {
+      customerPhone,
+      couponCode,
       payment,
       idempotencyKey,
       sessionToken,

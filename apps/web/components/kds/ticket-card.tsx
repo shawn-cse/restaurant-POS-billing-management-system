@@ -119,13 +119,23 @@ export function TicketCard({ ticket, branchId }: { ticket: KotTicket; branchId: 
             #{ticket.order.orderNumber}
             {ticket.isPriority && <Star className="h-3.5 w-3.5 fill-warning text-warning" />}
             {ticket.order.channel === "ONLINE" && (
-              <Globe className="h-3.5 w-3.5 text-muted-foreground" aria-label="Online order" />
+              <Globe className="h-3.5 w-3.5 text-muted-foreground" aria-label="Online / Self-order" />
             )}
+            {ticket.order.status === "PAID" ? (
+              <span className="rounded bg-success/15 px-1.5 py-0.5 text-[10px] font-medium text-success">
+                Paid
+              </span>
+            ) : ticket.order.payIntent === "CASH" ? (
+              <span className="rounded bg-warning/15 px-1.5 py-0.5 text-[10px] font-medium text-warning">
+                Pay Cash
+              </span>
+            ) : null}
           </p>
           <p className="text-xs text-muted-foreground">
-            {ticket.order.table ? `Table ${ticket.order.table.number}` : ticket.order.type}
+            {ticket.order.table ? `Table ${ticket.order.table.number}` : ticket.order.type.replaceAll("_", " ")}
             {ticket.station && ` · ${ticket.station.name}`}
             {customerDisplayName(ticket.order) && ` · ${customerDisplayName(ticket.order)}`}
+            {customerPhone(ticket.order) && ` (${customerPhone(ticket.order)})`}
           </p>
         </div>
         <div

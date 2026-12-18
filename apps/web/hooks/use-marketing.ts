@@ -54,6 +54,42 @@ export function useAudience(branchId: string | null, id: string | null) {
   });
 }
 
+export interface LoyaltyOverview {
+  config: {
+    loyaltyPointValue: number;
+    loyaltyEarnPerCurrency: number;
+    referralEnabled: boolean;
+    referralSharerPoints: number;
+    referralReferredPoints: number;
+    referralMinPurchase: number;
+    currency: string;
+  };
+  totalPointsOutstanding: number;
+  customers: {
+    id: string;
+    name: string | null;
+    phone: string | null;
+    loyaltyPoints: number;
+    walletBalance: string;
+    _count: { orders: number };
+  }[];
+  ledger: {
+    id: string;
+    points: number;
+    reason: string;
+    createdAt: string;
+    customer: { id: string; name: string | null; phone: string | null } | null;
+  }[];
+}
+
+export function useLoyalty(branchId: string | null) {
+  return useQuery({
+    queryKey: ["marketing", "loyalty", branchId],
+    queryFn: () => api.get<LoyaltyOverview>(`/marketing/loyalty?${q(branchId)}`),
+    enabled: !!branchId,
+  });
+}
+
 export function useMarketingActions(branchId: string | null) {
   const qc = useQueryClient();
   const done = () => qc.invalidateQueries({ queryKey: ["marketing"] });
@@ -67,6 +103,7 @@ export function useMarketingActions(branchId: string | null) {
     createCampaign: useMutation({ mutationFn: (dto: Record<string, unknown>) => api.post(`/marketing/campaigns?${q(branchId)}`, dto), onSuccess: done }),
     sendCampaign: useMutation({ mutationFn: (id: string) => api.post<{ sent: number; failed: number }>(`/marketing/campaigns/${id}/send?${q(branchId)}`), onSuccess: done }),
     deleteCampaign: useMutation({ mutationFn: (id: string) => api.delete(`/marketing/campaigns/${id}?${q(branchId)}`), onSuccess: done }),
+    updateLoyalty: useMutation({ mutationFn: (dto: Record<string, unknown>) => api.patch(`/marketing/loyalty?${q(branchId)}`, dto), onSuccess: done }),
   };
 }
 

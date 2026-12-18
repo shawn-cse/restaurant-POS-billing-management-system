@@ -1,6 +1,6 @@
 "use client";
 
-import { Gift, Pencil, Star, Trash2 } from "lucide-react";
+import { Gift, Pencil, Phone, ShoppingBag, Star, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "@/lib/toast";
@@ -38,7 +38,9 @@ export default function CustomersPage() {
         <div>
           <h1 className="text-[32px] font-semibold tracking-tight text-foreground">Customers</h1>
           <Link href="/ratings" className="mt-1 inline-block text-sm underline">Customer ratings</Link>
-          <p className="text-sm text-muted-foreground">Profiles, loyalty, and order history</p>
+          <p className="text-sm text-muted-foreground">
+            Phone number is the customer identity — ordering with the same phone updates the saved name to the latest one.
+          </p>
         </div>
         <AddCustomerDialog branchId={branchId} />
       </div>
@@ -64,15 +66,29 @@ export default function CustomersPage() {
               href={`/customers/${c.id}`}
               className="flex items-center justify-between gap-4 px-4 py-3 transition-colors hover:bg-secondary"
             >
-              <div className="flex flex-col">
-                <span className="text-sm font-medium text-foreground">
-                  {c.name ?? "Unnamed customer"}
-                </span>
+              <div className="flex flex-col gap-0.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-medium text-foreground">
+                    {c.name ?? "Unnamed customer"}
+                  </span>
+                  {c.phone && (
+                    <span className="inline-flex items-center gap-1 rounded-md bg-secondary px-2 py-0.5 text-xs font-medium text-foreground">
+                      <Phone className="h-3 w-3 text-muted-foreground" />
+                      {c.phone}
+                    </span>
+                  )}
+                </div>
                 <span className="text-xs text-muted-foreground">
-                  {[c.phone, c.email].filter(Boolean).join(" · ") || "No contact info"}
+                  {c.email || (c.phone ? "Identified by phone" : "No contact info")}
                 </span>
               </div>
               <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                {typeof c._count?.orders === "number" && (
+                  <span className="flex items-center gap-1">
+                    <ShoppingBag className="h-3.5 w-3.5" />
+                    {c._count.orders} {c._count.orders === 1 ? "order" : "orders"}
+                  </span>
+                )}
                 <span className="flex items-center gap-1">
                   <Star className="h-3.5 w-3.5" />
                   {c.loyaltyPoints} pts

@@ -194,4 +194,10 @@ export class DisplayController {
   view(@Param('token') token: string) {
     return this.display.publicView(token);
   }
+
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
+  @Get('public/display-board')
+  board(@Query('branchId') branchId?: string) {
+    return this.display.publicBoard(branchId);
+  }
 }

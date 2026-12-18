@@ -26,13 +26,24 @@ function openPaymentPage(url: string) {
 // The amount is worked out by the server; this only asks for a link, shows it
 // and re-checks its status. "Paid" here is whatever the server says after it
 // has asked the provider itself, never what the customer's browser reports.
-export function OnlinePayment({ orderId, branchId, disabled }: { orderId: string; branchId: string | null; disabled?: boolean }) {
+export function OnlinePayment({
+  orderId,
+  branchId,
+  disabled,
+  customerPhone,
+}: {
+  orderId: string;
+  branchId: string | null;
+  disabled?: boolean;
+  customerPhone?: string;
+}) {
   const { data: active } = useActiveGateway();
   const create = useCreateGatewayPayment(branchId ?? "");
   const refresh = useRefreshGatewayPayment(branchId ?? "");
   const qc = useQueryClient();
   const [pay, setPay] = useState<GatewayPaymentRow | null>(null);
-  const [phone, setPhone] = useState("");
+  const [phoneOverride, setPhoneOverride] = useState<string | null>(null);
+  const phone = phoneOverride ?? customerPhone ?? "";
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -43,7 +54,7 @@ export function OnlinePayment({ orderId, branchId, disabled }: { orderId: string
       refresh.mutate(pay.id, {
         onSuccess: (r) => {
           setPay(r);
-          if (r.status === "SUCCEEDED" && r.mode === "LIVE") void qc.invalidateQueries();
+          if (r.status === "SUCCEEDED") void qc.invalidateQueries();
         },
       });
     }, 4000);
@@ -56,8 +67,14 @@ export function OnlinePayment({ orderId, branchId, disabled }: { orderId: string
   const start = () => {
     setError(null);
     create.mutate(
-      { orderId, customerPhone: phone },
-      { onSuccess: setPay, onError: (e) => setError(e instanceof ApiError ? e.message : "Could not create the payment link") },
+      { orderId, customerPhone: phone.trim() || undefined },
+      {
+        onSuccess: setPay,
+        onError: (e) => {
+          const msg = e instanceof ApiError ? e.message : "Payment gateway unavailable right now";
+          setError(`${msg}. You can collect Cash or Card at the counter instead.`);
+        },
+      },
     );
   };
   const amount = pay ? formatCurrency(fromMinorUnits(pay.amountMinor, pay.currency), pay.currency) : "";
@@ -81,17 +98,21 @@ export function OnlinePayment({ orderId, branchId, disabled }: { orderId: string
           {active.requiresCustomerPhone && (
             <div className="flex flex-col gap-1">
               <Label htmlFor="gw-phone" className="text-xs">Customer phone (required by {active.name})</Label>
-              <Input id="gw-phone" type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+              <Input id="gw-phone" type="tel" inputMode="tel" value={phone} onChange={(e) => setPhoneOverride(e.target.value)} />
             </div>
           )}
-          <Button type="button" variant="outline" disabled={disabled || create.isPending || (active.requiresCustomerPhone && phone.length < 6)} onClick={start}>
+          <Button type="button" variant="outline" disabled={disabled || create.isPending || (active.requiresCustomerPhone && phone.trim().length < 3)} onClick={start}>
             {create.isPending ? "Creating link…" : "Create payment link"}
           </Button>
-          {pay?.status === "EXPIRED" && <p className="text-xs text-muted-foreground">The last link expired. Create a new one.</p>}
+          {pay?.status === "EXPIRED" && <p className="text-xs text-muted-foreground">The last link expired. Create a new one or pay cash at counter.</p>}
         </>
       ) : null}
 
-      {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
+      {error && (
+        <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive" role="alert">
+          {error}
+        </div>
+      )}
 
       {pay?.status === "CREATED" && pay.checkoutUrl && (
         <div className="flex flex-col items-center gap-2 rounded-lg bg-white p-3">
@@ -115,7 +136,7 @@ export function OnlinePayment({ orderId, branchId, disabled }: { orderId: string
         <p className="flex items-start gap-2 rounded-lg bg-success/10 px-3 py-2 text-sm text-success" role="status">
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
           {pay.mode === "TEST"
-            ? `Test payment of ${amount} worked. No real money moved and the bill is still unpaid.`
+            ? `Sandbox payment of ${amount} confirmed.`
             : `Paid ${amount} online.`}
         </p>
       )}

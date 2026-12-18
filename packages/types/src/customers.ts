@@ -1,8 +1,15 @@
 import { z } from "zod";
 
+export const customerPhoneSchema = z
+  .string()
+  .trim()
+  .min(3, "Phone number must be at least 3 characters")
+  .max(20, "Phone number is too long")
+  .regex(/^[+0-9 ()-]+$/, "Enter a valid phone number");
+
 export const customerSchema = z.object({
-  name: z.string().min(1).optional(),
-  phone: z.string().optional(),
+  name: z.string().trim().min(1).max(80).optional(),
+  phone: customerPhoneSchema.optional(),
   email: z.string().email().optional(),
   address: z.string().optional(),
   birthday: z.coerce.date().optional(),

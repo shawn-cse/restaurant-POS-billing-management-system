@@ -1,10 +1,12 @@
 import type { PaymentGatewayAdapter } from './adapter';
 import { cashfreeAdapter } from './cashfree.adapter';
 import { razorpayAdapter } from './razorpay.adapter';
+import { sslcommerzAdapter } from './sslcommerz.adapter';
 import { stripeAdapter } from './stripe.adapter';
 
 // Add an adapter here and name it in catalog-data.ts. Nothing else changes.
 const ADAPTERS: PaymentGatewayAdapter[] = [
+  sslcommerzAdapter,
   razorpayAdapter,
   stripeAdapter,
   cashfreeAdapter,

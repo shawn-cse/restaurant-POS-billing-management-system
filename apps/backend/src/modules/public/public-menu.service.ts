@@ -113,6 +113,8 @@ export class PublicMenuService {
     items: CartItemDto[],
     guestName: string,
     opts: {
+      customerPhone?: string;
+      couponCode?: string;
       payment?: 'CASH' | 'ONLINE';
       idempotencyKey?: string;
       sessionToken?: string;
@@ -151,6 +153,8 @@ export class PublicMenuService {
       items,
       guestName,
       opts.payment,
+      opts.customerPhone,
+      opts.couponCode,
     );
     if (opts.idempotencyKey) {
       try {
@@ -191,6 +195,8 @@ export class PublicMenuService {
     items: CartItemDto[],
     guestName: string,
     payment?: 'CASH' | 'ONLINE',
+    customerPhone?: string,
+    couponCode?: string,
   ) {
     // A guest who already ordered once this visit and scans again to add more should land on the same
     // tab, not open a second order for the table; mirrors how staff add a round from the POS.
@@ -222,7 +228,15 @@ export class PublicMenuService {
     return this.ordersService.createOrder(
       branchId,
       createdById,
-      { type: 'QR_ORDER', tableId: table.id, guestName, items },
+      {
+        type: 'QR_ORDER',
+        tableId: table.id,
+        guestName,
+        customerName: guestName,
+        customerPhone,
+        couponCode,
+        items,
+      },
       // ONLINE: the kitchen waits for the confirmed payment. CASH: the kitchen starts now and the money is taken
       // at the register by staff; the order stays unpaid until they record it.
       {

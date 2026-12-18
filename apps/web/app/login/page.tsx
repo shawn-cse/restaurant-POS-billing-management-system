@@ -5,9 +5,10 @@ import { loginSchema, type LoginDto } from "@urbanbite/types";
 import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useForm } from "react-hook-form";
-import { AlertCircle, Loader2 } from "lucide-react";
+import { AlertCircle, Copy, ExternalLink, Loader2, MonitorSmartphone, QrCode } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import { Logo } from "@/components/layout/logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,6 +24,13 @@ export default function LoginPage() {
   const { data: demo } = useDemoInfo();
   // Shown inline under the form (a toast vanishes before it can be read).
   const [error, setError] = useState<string | null>(null);
+  const origin = useSyncExternalStore(
+    () => () => {},
+    () => window.location.origin,
+    () => "",
+  );
+  const [copied, setCopied] = useState(false);
+  const selfOrderUrl = origin ? `${origin}/order` : "/order";
   const prefersReducedMotion = useReducedMotion();
   const {
     register,
@@ -137,7 +145,53 @@ export default function LoginPage() {
           )}
         </form>
 
-        <p className="mt-8 text-center text-xs text-muted-foreground">
+        <div className="mt-6 rounded-2xl border border-primary/25 bg-card p-4 shadow-xs">
+          <div className="flex items-center gap-3.5">
+            <div className="shrink-0 rounded-xl border border-border bg-white p-1.5">
+              <QRCodeSVG value={selfOrderUrl} size={76} level="M" marginSize={1} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                <QrCode className="h-3.5 w-3.5 text-primary" />
+                Customer Self-Order
+              </p>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">
+                Scan QR or open link — no account needed.
+              </p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                <Link
+                  href="/order"
+                  className="inline-flex h-7 items-center gap-1 rounded-md bg-primary px-2.5 text-[11px] font-medium text-primary-foreground hover:opacity-95"
+                >
+                  <ExternalLink className="h-3 w-3" />
+                  Order now
+                </Link>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void navigator.clipboard?.writeText(selfOrderUrl).then(() => {
+                      setCopied(true);
+                      setTimeout(() => setCopied(false), 1500);
+                    })
+                  }
+                  className="inline-flex h-7 items-center gap-1 rounded-md border border-border px-2 text-[11px] font-medium hover:bg-secondary"
+                >
+                  <Copy className="h-3 w-3" />
+                  {copied ? "Copied" : "Copy link"}
+                </button>
+                <Link
+                  href="/customer-display"
+                  className="inline-flex h-7 items-center gap-1 rounded-md border border-border px-2 text-[11px] font-medium hover:bg-secondary"
+                >
+                  <MonitorSmartphone className="h-3 w-3" />
+                  Display
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <p className="mt-6 text-center text-xs text-muted-foreground">
           New restaurant?{" "}
           <Link href="/signup" className="font-medium text-foreground hover:underline">
             Create an account
