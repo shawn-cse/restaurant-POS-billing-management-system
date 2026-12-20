@@ -469,8 +469,8 @@ try {
             Write-Success "Dependencies restored from local offline store"
         }
         else {
-            Invoke-WithRetry -StepName "pnpm install" -Action {
-                & pnpm install
+            Invoke-WithRetry -StepName "pnpm install" -MaxRetries 1 -Action {
+                & pnpm install --prefer-offline
             } -OnRetry { Refresh-SessionPath }
             Write-Success "Dependencies downloaded and workspace postinstall completed"
         }
@@ -487,13 +487,27 @@ try {
     }
     Write-Success "Environment, SQLite database, and seed verified"
 
-    # 5. Smart Incremental Build Validation
+    # 5. Smart Build Validation
+    # In Dev mode (default), Next.js & NestJS run with hot reload, so only @urbanbite/types
+    # (already built in bootstrap) is needed. Running a full `next build` with 7 workers is
+    # reserved for -Prod or -ForceBuild so normal launches start in seconds instead of hanging
+    # on "Collecting page data".
     $buildStamp = Get-BuildFingerprint
     $buildsReady = Test-BuildArtifactsReady
     $buildStampValid = ($null -ne $state) -and ($state.buildStamp -eq $buildStamp) -and $buildsReady
 
     if ($SkipBuild) {
         Write-Info "Skipping build (-SkipBuild)"
+    }
+    elseif (-not $Prod -and -not $ForceBuild) {
+        Write-Step "Checking Project Build (Dev Mode)"
+        $typesDist = Join-Path $ProjectRoot 'packages\types\dist\index.js'
+        if (-not (Test-Path -LiteralPath $typesDist)) {
+            Invoke-WithRetry -StepName "Build @urbanbite/types" -MaxRetries 0 -Action {
+                & pnpm --filter @urbanbite/types build
+            }
+        }
+        Write-Success "Dev mode uses hot reload - skipping full production build (use -Prod or -ForceBuild to build)"
     }
     elseif (-not $ForceBuild -and $buildStampValid) {
         Write-Step "Checking Project Build"
@@ -502,8 +516,8 @@ try {
     else {
         Write-Step "Building Project (pnpm build)"
         try {
-            Invoke-WithRetry -StepName "pnpm build" -MaxRetries $(if ($isOnline) { 1 } else { 0 }) -Action {
-                & pnpm build
+            Invoke-WithRetry -StepName "pnpm build" -MaxRetries 0 -Action {
+                & pnpm exec turbo run build --ui=stream
             }
         }
         catch {
@@ -609,7 +623,7 @@ try {
             }
         }
         else {
-            & pnpm exec turbo run dev
+            & pnpm exec turbo run dev --ui=stream
         }
     }
     finally {
