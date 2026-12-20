@@ -233,6 +233,7 @@ export class GatewayPaymentsService {
       remote = await adapter.fetchStatus(
         this.gateways.context(p.restaurantId, conn, p.mode),
         p.providerRef,
+        p.providerPaymentId,
       );
     } catch (e) {
       this.logger.warn(
@@ -315,23 +316,29 @@ export class GatewayPaymentsService {
       });
     }
     try {
-      await this.orders.checkout(p.branchId, p.orderId, p.createdById, {
-        payments: [
-          {
-            method: 'OTHER',
-            amount: fromMinor(p.amountMinor, p.currency),
-            reference:
-              `${p.provider}:${providerPaymentId ?? p.providerRef}`.slice(
-                0,
-                120,
-              ),
-          },
-        ],
-        allowPartial: true,
-        requestId: p.id,
-      });
-      // A table order that was waiting for this payment goes to the kitchen now, never before.
-      // Isolated: a problem releasing the order must never turn a confirmed payment into "needs review".
+      await this.orders.checkout(
+        p.branchId,
+        p.orderId,
+        p.createdById,
+        {
+          payments: [
+            {
+              method: 'OTHER',
+              amount: fromMinor(p.amountMinor, p.currency),
+              reference:
+                `${p.provider}:${providerPaymentId ?? p.providerRef}`.slice(
+                  0,
+                  120,
+                ),
+            },
+          ],
+          allowPartial: true,
+          requestId: p.id,
+        },
+        false,
+        true,
+      );
+      // Unblock heldForPayment on settlement so Orders never keeps "Waiting for online payment".
       try {
         await this.orders.releaseHeldOrder(p.branchId, p.orderId);
       } catch (e) {
@@ -715,8 +722,20 @@ export class GatewayPaymentsService {
   }
 
   /** Handles SSLCommerz browser redirect callbacks (POST/GET) and re-validates server-to-server. */
-  async handleSslCommerzCallback(outcome: string, gpId: string) {
+  async handleSslCommerzCallback(
+    outcome: string,
+    gpId: string,
+    valId?: string,
+  ) {
     if (!gpId) return;
+    if (valId) {
+      await this.prisma.gatewayPayment
+        .updateMany({
+          where: { id: gpId, status: 'CREATED', providerPaymentId: null },
+          data: { providerPaymentId: valId },
+        })
+        .catch(() => undefined);
+    }
     this.lastFetch.delete(gpId);
     const refreshed = await this.refresh(gpId).catch(() => null);
     if (!refreshed) return;

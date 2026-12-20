@@ -38,7 +38,7 @@ export default function LoginPage() {
     () => "",
   );
   const [copied, setCopied] = useState(false);
-  const selfOrderUrl = origin ? `${origin}/order` : "/order";
+  const selfOrderUrl = origin ? `${origin}/customer/order` : "/customer/order";
   const prefersReducedMotion = useReducedMotion();
   const {
     register,
@@ -203,7 +203,7 @@ export default function LoginPage() {
 
           <div className="flex flex-col gap-2">
             <Link
-              href="/order"
+              href="/customer/order"
               className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground hover:opacity-95"
             >
               <ExternalLink className="h-4 w-4" />

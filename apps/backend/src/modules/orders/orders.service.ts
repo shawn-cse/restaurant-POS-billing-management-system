@@ -260,10 +260,15 @@ export class OrdersService {
     if (dto.tableId) {
       const table = await this.prisma.table.findFirst({
         where: { id: dto.tableId, floor: { branchId } },
-        select: { id: true },
+        select: { id: true, status: true },
       });
       if (!table) {
         throw new BadRequestException('Table is invalid for this branch');
+      }
+      if (!options.historical && table.status !== 'AVAILABLE') {
+        throw new BadRequestException(
+          'This table is currently occupied or reserved. Please choose an available table.',
+        );
       }
     }
     if (dto.customerId) {
@@ -700,19 +705,23 @@ export class OrdersService {
     const tab = filters.tab ?? 'active';
     const statusWhere: Prisma.OrderWhereInput =
       tab === 'pending'
-        ? { status: 'OPEN', acceptance: 'PENDING' }
+        ? {
+            acceptance: 'PENDING',
+            status: { in: ['OPEN', 'BILLED', 'PAID'] },
+          }
         : tab === 'active'
           ? {
-            status: { in: ['OPEN', 'BILLED'] },
-            acceptance: { not: 'PENDING' },
-          }
+              status: { in: ['OPEN', 'BILLED'] },
+              acceptance: { not: 'PENDING' },
+            }
           : {
-            OR: [
-              { status: { in: ['PAID', 'CANCELLED'] } },
-              { acceptance: 'REJECTED' },
-            ],
-            createdAt: { gte: new Date(Date.now() - 7 * 86_400_000) },
-          };
+              OR: [
+                { status: 'CANCELLED' },
+                { acceptance: 'REJECTED' },
+                { status: 'PAID', acceptance: { not: 'PENDING' } },
+              ],
+              createdAt: { gte: new Date(Date.now() - 7 * 86_400_000) },
+            };
     return this.prisma.order.findMany({
       where: {
         branchId,
@@ -747,19 +756,24 @@ export class OrdersService {
         data: { heldForPayment: false },
       });
       if (flipped.count === 0) return false;
-      await this.generateKots(tx, orderId, branchId, order.items);
-      if (typeof this.inventory?.deductForOrder === 'function') {
-        await this.inventory.deductForOrder(
-          tx,
-          branchId,
-          order.createdById,
-          orderId,
-          order.items.map((item) => ({
-            menuItemId: item.menuItemId,
-            quantity: item.quantity,
-          })),
-          'Order released',
-        );
+      if (order.acceptance !== 'PENDING') {
+        await this.generateKots(tx, orderId, branchId, order.items);
+        if (
+          order.status !== 'PAID' &&
+          typeof this.inventory?.deductForOrder === 'function'
+        ) {
+          await this.inventory.deductForOrder(
+            tx,
+            branchId,
+            order.createdById,
+            orderId,
+            order.items.map((item) => ({
+              menuItemId: item.menuItemId,
+              quantity: item.quantity,
+            })),
+            'Order released',
+          );
+        }
       }
       return true;
     });
@@ -798,7 +812,10 @@ export class OrdersService {
       include: { items: true },
     });
     if (!order) throw new NotFoundException('Order not found');
-    if (order.status !== 'OPEN' || order.acceptance !== 'PENDING') {
+    if (
+      (order.status !== 'OPEN' && order.status !== 'PAID') ||
+      order.acceptance !== 'PENDING'
+    ) {
       throw new ConflictException(
         order.acceptance === 'ACCEPTED'
           ? 'This order was already accepted'
@@ -811,9 +828,14 @@ export class OrdersService {
       // Compare-and-set: two staff tapping Accept at once (or a double tap)
       // must not both pass, or the kitchen would get the tickets twice.
       const flipped = await tx.order.updateMany({
-        where: { id: orderId, status: 'OPEN', acceptance: 'PENDING' },
+        where: {
+          id: orderId,
+          status: { in: ['OPEN', 'PAID'] },
+          acceptance: 'PENDING',
+        },
         data: {
           acceptance: 'ACCEPTED',
+          heldForPayment: false,
           acceptedAt: new Date(),
           acceptedById: userId,
         },
@@ -823,9 +845,12 @@ export class OrdersService {
           'This order was just accepted or declined by someone else',
         );
       }
-      if (!order.heldForPayment && !this.isDeferred(order.scheduledFor ?? undefined)) {
+      if (!this.isDeferred(order.scheduledFor ?? undefined)) {
         await this.generateKots(tx, orderId, branchId, order.items);
-        if (typeof this.inventory?.deductForOrder === 'function') {
+        if (
+          order.status !== 'PAID' &&
+          typeof this.inventory?.deductForOrder === 'function'
+        ) {
           await this.inventory.deductForOrder(
             tx,
             branchId,
@@ -1282,7 +1307,9 @@ export class OrdersService {
           where: { id: dto.tableId },
           data: { status: 'OCCUPIED', statusSince: new Date() },
         });
-        await this.releaseTableIfIdle(tx, order.tableId, orderId);
+        if (order.acceptance !== 'PENDING' && !order.heldForPayment) {
+          await this.releaseTableIfIdle(tx, order.tableId, orderId);
+        }
       }
     });
 
@@ -1681,6 +1708,7 @@ export class OrdersService {
     userId: string,
     dto: CheckoutDto,
     mayExceedDiscountCap = false,
+    allowPendingAcceptance = false,
   ) {
     const order = await this.prisma.order.findFirst({
       where: { id: orderId, branchId },
@@ -1699,8 +1727,8 @@ export class OrdersService {
       throw new BadRequestException('Order is not open for checkout');
     }
     // Accepting is a separate decision from paying: an incoming order nobody
-    // has accepted yet cannot be settled.
-    if (order.acceptance === 'PENDING') {
+    // has accepted yet cannot be settled manually, except upfront gateway settlements.
+    if (order.acceptance === 'PENDING' && !allowPendingAcceptance) {
       throw new ConflictException(
         'This order has not been accepted yet - accept it before taking payment',
       );
@@ -1918,7 +1946,9 @@ export class OrdersService {
         );
         stockSkipped = deduction.skipped;
 
-        await this.releaseTableIfIdle(tx, order.tableId, orderId);
+        if (order.acceptance !== 'PENDING' && !order.heldForPayment) {
+          await this.releaseTableIfIdle(tx, order.tableId, orderId);
+        }
 
         // Loyalty earn on net spend (excluding tip), only once the sale is
         // actually paid — an atomic increment (race-free by construction, no
@@ -1964,6 +1994,7 @@ export class OrdersService {
           where: { id: orderId, status: 'OPEN' },
           data: {
             ...lockedFigures,
+            heldForPayment: false,
             status: 'PAID',
             billedAt: new Date(),
             payments: { create: paymentRows },

@@ -13,13 +13,10 @@ import { useBranch } from "@/hooks/use-branch";
 import {
   useGatewayActions,
   useGatewayCatalog,
-  useRecentGatewayPayments,
   type GatewayProvider,
 } from "@/hooks/use-payment-gateways";
 import { useSettings } from "@/hooks/use-settings";
 import { ApiError } from "@/lib/api";
-import { formatCurrency } from "@/lib/format";
-import { fromMinorUnits } from "@/lib/money-units";
 
 const errMsg = (e: unknown) => (e instanceof ApiError ? e.message : "Something went wrong");
 
@@ -69,7 +66,12 @@ function ProviderCard({ provider, country }: { provider: GatewayProvider; countr
     actions.setEnabled.mutate(
       { provider: provider.key, enabled: next },
       {
-        onSuccess: () => toast.success(`${provider.name} ${next ? "enabled" : "disabled"}`),
+        onSuccess: () =>
+          toast.success(
+            next
+              ? `${provider.name} online payment enabled`
+              : `${provider.name} disabled — online checkout is now hidden everywhere`,
+          ),
         onError: (e) => toast.error(errMsg(e)),
       },
     );
@@ -89,7 +91,7 @@ function ProviderCard({ provider, country }: { provider: GatewayProvider; countr
             )}
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
-            Customers can pay online using bKash, Nagad, Rocket, Visa, Mastercard, or Net Banking from the self-order page.
+            When Active, guests can pay online using bKash, Nagad, Rocket, Visa, Mastercard, or Net Banking. When Disabled, online payment is turned off for everyone.
           </p>
         </div>
         <Button
@@ -161,15 +163,13 @@ export default function PaymentGatewaysPage() {
   const country = settings.data?.branch.country ?? "BD";
 
   const catalog = useGatewayCatalog(country);
-  const recent = useRecentGatewayPayments();
-  const completedOrActive = (recent.data ?? []).filter((p) => p.status !== "FAILED");
 
   return (
     <div className="flex flex-col gap-6">
       <div>
         <h2 className="text-lg font-semibold">Online Payment</h2>
         <p className="text-xs text-muted-foreground">
-          SSLCommerz online payment for customer self-orders. Cash and Bank/Card counter payments stay available even when offline.
+          Configure SSLCommerz online payment for customer self-orders. Cash and Bank/Card counter settlements stay available even offline.
         </p>
       </div>
 
@@ -182,33 +182,6 @@ export default function PaymentGatewaysPage() {
           ))}
         </div>
       ) : null}
-
-      <Card className="flex flex-col gap-3 p-5">
-        <h3 className="text-base font-semibold">Recent Online Payments</h3>
-        {recent.isLoading ? (
-          <Skeleton className="h-24" />
-        ) : completedOrActive.length > 0 ? (
-          <div className="divide-y divide-border text-sm">
-            {completedOrActive.slice(0, 15).map((p) => (
-              <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-                <div>
-                  <p className="font-medium text-foreground">
-                    {p.provider.toUpperCase()} · {formatCurrency(fromMinorUnits(p.amountMinor, p.currency), p.currency)}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    Order {p.orderId.slice(-8)} · {new Date(p.createdAt).toLocaleString()}
-                  </p>
-                </div>
-                <Badge variant={p.status === "SUCCEEDED" ? "default" : "secondary"}>
-                  {p.status}
-                </Badge>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p className="text-xs text-muted-foreground">No online payments recorded yet.</p>
-        )}
-      </Card>
     </div>
   );
 }

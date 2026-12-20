@@ -95,7 +95,7 @@ function Welcome({
     () => window.location.origin,
     () => "",
   );
-  const orderUrl = origin ? `${origin}/order` : "";
+  const orderUrl = origin ? `${origin}/customer/order` : "";
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 py-1">
@@ -134,7 +134,7 @@ function Welcome({
         </div>
         <div className="flex items-center gap-2">
           <Link
-            href="/order"
+            href="/customer/order"
             className="inline-flex h-9 items-center rounded-lg bg-primary px-3.5 text-xs font-medium text-primary-foreground hover:opacity-95"
           >
             Order Food
@@ -219,7 +219,7 @@ function Welcome({
           <div>
             <p className="text-xs font-medium text-foreground">Scan QR or visit</p>
             <p className="mt-0.5 break-all font-mono text-[11px] text-muted-foreground">
-              {orderUrl || "/order"}
+              {orderUrl || "/customer/order"}
             </p>
           </div>
           <p className="text-[11px] text-muted-foreground">

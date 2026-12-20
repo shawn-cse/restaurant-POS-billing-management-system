@@ -11,6 +11,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -121,12 +122,10 @@ export function AddReservationDialog({
 
           <div className="flex flex-col gap-2">
             <Label htmlFor="r-when">Date & time</Label>
-            <Input
+            <DateTimePicker
               id="r-when"
-              type="datetime-local"
               value={reservedAt}
-              onChange={(e) => setReservedAt(e.target.value)}
-              required
+              onValueChange={setReservedAt}
             />
           </div>
 

@@ -19,6 +19,7 @@ import {
   usePayrollRuns,
   usePerformance,
   useShifts,
+  useWeeklySchedule,
 } from "@/hooks/use-hr";
 import { ApiError } from "@/lib/api";
 import { formatCurrency } from "@/lib/format";
@@ -32,13 +33,129 @@ const fmtTime = (s: string) => new Date(s).toLocaleTimeString([], { hour: "2-dig
 const TABS = ["schedule", "leave", "payroll", "performance"] as const;
 type Tab = (typeof TABS)[number];
 
+const DAY_CHOICES: { day: number; short: string; label: string }[] = [
+  { day: 6, short: "Sat", label: "Saturday" },
+  { day: 0, short: "Sun", label: "Sunday" },
+  { day: 1, short: "Mon", label: "Monday" },
+  { day: 2, short: "Tue", label: "Tuesday" },
+  { day: 3, short: "Wed", label: "Wednesday" },
+  { day: 4, short: "Thu", label: "Thursday" },
+  { day: 5, short: "Fri", label: "Friday" },
+];
+
+function WeeklyOfficeScheduleCard({ branchId }: { branchId: string | null }) {
+  const { data: saved } = useWeeklySchedule(branchId);
+  const { saveWeeklySchedule } = useHrActions(branchId);
+  const [draft, setDraft] = useState<{
+    workDays: number[];
+    officeStartTime: string;
+    officeEndTime: string;
+    graceMinutes: number;
+  } | null>(null);
+
+  const cur = draft ?? {
+    workDays: saved?.workDays ?? [6, 0, 1, 2, 3, 4],
+    officeStartTime: saved?.officeStartTime ?? "10:00",
+    officeEndTime: saved?.officeEndTime ?? "22:00",
+    graceMinutes: saved?.graceMinutes ?? 15,
+  };
+
+  const toggleDay = (d: number) => {
+    const exists = cur.workDays.includes(d);
+    const nextDays = exists ? cur.workDays.filter((x) => x !== d) : [...cur.workDays, d];
+    if (nextDays.length === 0) return toast.error("Select at least one working day");
+    setDraft({ ...cur, workDays: nextDays });
+  };
+
+  const saveOffice = () => {
+    saveWeeklySchedule.mutate(
+      { ...cur, applyToStaff: true },
+      {
+        onSuccess: (res) => {
+          setDraft(null);
+          toast.success(
+            `Weekly office schedule saved (${res.syncedShifts ?? 0} staff shifts synced for Attendance & Payroll)`,
+          );
+        },
+        onError: (e) => toast.error(errMsg(e)),
+      },
+    );
+  };
+
+  return (
+    <Card className="flex flex-col gap-3 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 className="text-sm font-semibold text-foreground">Weekly Office Schedule &amp; Attendance Hours</h3>
+          <p className="text-xs text-muted-foreground">
+            Choose working days (Saturday–Friday) and daily office hours. Staff clock-ins are evaluated against this window.
+          </p>
+        </div>
+        <Button size="sm" onClick={saveOffice} disabled={!branchId || saveWeeklySchedule.isPending}>
+          {saveWeeklySchedule.isPending ? "Applying…" : "Save & Sync Week"}
+        </Button>
+      </div>
+
+      <div className="flex flex-wrap gap-1.5">
+        {DAY_CHOICES.map((d) => {
+          const on = cur.workDays.includes(d.day);
+          return (
+            <button
+              key={d.day}
+              type="button"
+              onClick={() => toggleDay(d.day)}
+              className={cn(
+                "rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors",
+                on
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border text-muted-foreground hover:bg-secondary",
+              )}
+            >
+              {d.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        <label className="flex flex-col gap-1 text-xs">
+          <span className="text-muted-foreground">Office start time</span>
+          <Input
+            type="time"
+            value={cur.officeStartTime}
+            onChange={(e) => setDraft({ ...cur, officeStartTime: e.target.value })}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-xs">
+          <span className="text-muted-foreground">Office end time</span>
+          <Input
+            type="time"
+            value={cur.officeEndTime}
+            onChange={(e) => setDraft({ ...cur, officeEndTime: e.target.value })}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-xs">
+          <span className="text-muted-foreground">Late grace period (minutes)</span>
+          <Input
+            type="number"
+            min="0"
+            max="180"
+            value={cur.graceMinutes}
+            onChange={(e) => setDraft({ ...cur, graceMinutes: Number(e.target.value) || 0 })}
+          />
+        </label>
+      </div>
+    </Card>
+  );
+}
+
 function Schedule({ branchId }: { branchId: string | null }) {
   const [from, setFrom] = useState(() => iso(new Date()));
   const to = iso(addDays(new Date(from), 6));
   const { data: shifts, isLoading } = useShifts(branchId, from, to);
   const { data: staff } = usePay(branchId);
   const { addShift, deleteShift } = useHrActions(branchId);
-  const [form, setForm] = useState({ userId: "", date: iso(new Date()), start: "09:00", end: "17:00" });
+  const [form, setForm] = useState({ userId: "", date: iso(new Date()), start: "10:00", end: "22:00" });
 
   const submit = () => {
     if (!form.userId) return toast.error("Pick a staff member");
@@ -54,6 +171,7 @@ function Schedule({ branchId }: { branchId: string | null }) {
 
   return (
     <div className="flex flex-col gap-4">
+      <WeeklyOfficeScheduleCard branchId={branchId} />
       <Card className="grid gap-3 p-4 sm:grid-cols-5">
         <select
           aria-label="Staff"

@@ -110,9 +110,9 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<StaffRole, PermissionKey[]> = {
     "sales.view", "customers.manage", "dashboard.sales.view",
     "menu.view", "tables.view",
   ],
-  // Waiters read the menu and floor plan and run orders; they cannot edit
-  // either, and have no revenue access.
-  WAITER: ["table.session", "orders.create", "orders.edit", "orders.accept", "tables.view", "menu.view", "bills.print"],
+  // Waiters read the menu and floor plan, manage table/reservation seating,
+  // and run orders; they cannot edit menu/tables or view revenue reports.
+  WAITER: ["table.session", "orders.create", "orders.edit", "orders.accept", "tables.view", "reservations.manage", "menu.view", "bills.print"],
   KITCHEN_STAFF: ["kds.manage", "orders.accept", "production.record", "production.post"],
   CHEF: ["kds.manage", "orders.accept", "menu.manage", "menu.view", "production.record", "production.post", "production.quality"],
   DELIVERY_STAFF: ["orders.edit", "delivery.manage", "delivery.rider"],

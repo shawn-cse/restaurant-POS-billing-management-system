@@ -105,7 +105,11 @@ export interface PaymentGatewayAdapter {
     ctx: GatewayContext,
     input: CreatePaymentInput,
   ): Promise<CreatePaymentResult>;
-  fetchStatus(ctx: GatewayContext, providerRef: string): Promise<RemoteStatus>;
+  fetchStatus(
+    ctx: GatewayContext,
+    providerRef: string,
+    providerPaymentId?: string | null,
+  ): Promise<RemoteStatus>;
   /** Throws if the signature is missing, wrong or too old. */
   verifyWebhook(
     ctx: GatewayContext,

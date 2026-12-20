@@ -424,6 +424,9 @@ function Loyalty({ branchId }: { branchId: string | null }) {
                 </div>
                 <span className="inline-flex items-center gap-1 font-semibold text-primary">
                   <Gift className="h-3.5 w-3.5" /> {c.loyaltyPoints} pts
+                  <span className="text-xs font-normal text-muted-foreground">
+                    (≈ {formatCurrency(c.loyaltyPoints * (Number(data?.config.loyaltyPointValue ?? 1)))})
+                  </span>
                 </span>
               </div>
             ))

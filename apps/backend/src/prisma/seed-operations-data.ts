@@ -31,7 +31,7 @@ const INGREDIENTS: IngredientSeed[] = [
   { key: 'mutton', name: 'Mutton Kacchi Cut', sku: 'ING-MT-03', unit: 'KG', openingStock: 40, reorderLevel: 8, parLevel: 40, costPerUnit: 1050, category: 'Meat & Poultry', storageLocation: 'Walk-in Chiller' },
   { key: 'pepperoni', name: 'Beef Pepperoni', sku: 'ING-MT-04', unit: 'KG', openingStock: 18, reorderLevel: 4, parLevel: 18, costPerUnit: 980, category: 'Meat & Poultry', storageLocation: 'Walk-in Chiller' },
   { key: 'paneer', name: 'Fresh Paneer', sku: 'ING-DY-01', unit: 'KG', openingStock: 35, reorderLevel: 6, parLevel: 30, costPerUnit: 580, category: 'Dairy', storageLocation: 'Walk-in Chiller' },
-  { key: 'mozzarella', name: 'Mozzarella Cheese', sku: 'ING-DY-02', unit: 'KG', openingStock: 30, reorderLevel: 6, parLevel: 28, costPerUnit: 890, category: 'Dairy', storageLocation: 'Walk-in Chiller' },
+  { key: 'mozzarella', name: 'Mozzarella Cheese', sku: 'ING-DY-02', unit: 'KG', openingStock: 4, reorderLevel: 6, parLevel: 28, costPerUnit: 890, category: 'Dairy', storageLocation: 'Walk-in Chiller' },
   { key: 'butter', name: 'Cooking Butter', sku: 'ING-DY-03', unit: 'KG', openingStock: 25, reorderLevel: 5, parLevel: 24, costPerUnit: 720, category: 'Dairy', storageLocation: 'Walk-in Chiller' },
   { key: 'cream', name: 'Fresh Cooking Cream', sku: 'ING-DY-04', unit: 'L', openingStock: 36, reorderLevel: 6, parLevel: 30, costPerUnit: 460, category: 'Dairy', storageLocation: 'Walk-in Chiller' },
   { key: 'yogurt', name: 'Plain Yogurt', sku: 'ING-DY-05', unit: 'KG', openingStock: 40, reorderLevel: 8, parLevel: 35, costPerUnit: 180, category: 'Dairy', storageLocation: 'Walk-in Chiller' },
@@ -40,7 +40,7 @@ const INGREDIENTS: IngredientSeed[] = [
   { key: 'rice_noodles', name: 'Flat Rice Noodles', sku: 'ING-DG-03', unit: 'KG', openingStock: 65, reorderLevel: 10, parLevel: 60, costPerUnit: 240, category: 'Dry Goods', storageLocation: 'Dry Pantry' },
   { key: 'flour', name: 'Refined Flour & Pizza Dough', sku: 'ING-DG-04', unit: 'KG', openingStock: 110, reorderLevel: 20, parLevel: 100, costPerUnit: 75, category: 'Dry Goods', storageLocation: 'Dry Pantry' },
   { key: 'coconut_milk', name: 'Coconut Milk', sku: 'ING-SC-01', unit: 'L', openingStock: 60, reorderLevel: 10, parLevel: 50, costPerUnit: 320, category: 'Sauces & Spices', storageLocation: 'Dry Pantry' },
-  { key: 'thai_paste', name: 'Thai Curry & Tom Yum Paste', sku: 'ING-SC-02', unit: 'KG', openingStock: 35, reorderLevel: 6, parLevel: 30, costPerUnit: 680, category: 'Sauces & Spices', storageLocation: 'Dry Pantry' },
+  { key: 'thai_paste', name: 'Thai Curry & Tom Yum Paste', sku: 'ING-SC-02', unit: 'KG', openingStock: 4, reorderLevel: 6, parLevel: 30, costPerUnit: 680, category: 'Sauces & Spices', storageLocation: 'Dry Pantry' },
   { key: 'tomato_puree', name: 'Tomato Makhani Base', sku: 'ING-SC-03', unit: 'KG', openingStock: 55, reorderLevel: 10, parLevel: 50, costPerUnit: 190, category: 'Sauces & Spices', storageLocation: 'Dry Pantry' },
   { key: 'cooking_oil', name: 'Sunflower Cooking Oil', sku: 'ING-SC-04', unit: 'L', openingStock: 120, reorderLevel: 20, parLevel: 100, costPerUnit: 210, category: 'Sauces & Spices', storageLocation: 'Dry Pantry' },
   { key: 'mango', name: 'Fresh Ripe Mango', sku: 'ING-FR-01', unit: 'KG', openingStock: 80, reorderLevel: 15, parLevel: 75, costPerUnit: 220, category: 'Fresh Fruits', storageLocation: 'Fruit Chiller' },
@@ -214,18 +214,27 @@ export async function seedOperationsData(prisma: PrismaClient, ctx: SeedOpsConte
     }
   }
 
-  // 4. Link every seeded menu item to its RecipeIngredient rows + set inventoryTracking = RECIPE
+  // 4. Link every seeded menu item to its RecipeIngredient rows + set inventoryTracking = RECIPE & costPrice
+  const ingredientCostByKey = new Map(INGREDIENTS.map((s) => [s.key, s.costPerUnit]));
   for (const [menuItemId, recipe] of Object.entries(ITEM_RECIPES)) {
     const menuExists = await prisma.menuItem.findFirst({
       where: { id: menuItemId, branchId },
-      select: { id: true, inventoryTracking: true },
+      select: { id: true, inventoryTracking: true, costPrice: true },
     });
     if (!menuExists) continue;
 
-    if (menuExists.inventoryTracking !== 'RECIPE') {
+    const computedCost = Number(
+      recipe
+        .reduce((sum, r) => sum + r.qty * (ingredientCostByKey.get(r.ing) ?? 0), 0)
+        .toFixed(2),
+    );
+    if (menuExists.inventoryTracking !== 'RECIPE' || menuExists.costPrice == null) {
       await prisma.menuItem.update({
         where: { id: menuItemId },
-        data: { inventoryTracking: 'RECIPE' },
+        data: {
+          inventoryTracking: 'RECIPE',
+          ...(menuExists.costPrice == null && computedCost > 0 ? { costPrice: computedCost } : {}),
+        },
       });
     }
 
@@ -242,6 +251,86 @@ export async function seedOperationsData(prisma: PrismaClient, ctx: SeedOpsConte
           ingredientId: ingId,
           quantity: line.qty,
         },
+      });
+    }
+  }
+
+  // 4b. Purchase Order & Waste Logs for Inventory lists and reports
+  if ((await prisma.purchaseOrder.count({ where: { branchId } })) === 0) {
+    const mozzarellaId = ingredientIdByKey.get('mozzarella');
+    const pasteId = ingredientIdByKey.get('thai_paste');
+    const prawnsId = ingredientIdByKey.get('prawns');
+    if (mozzarellaId && pasteId && prawnsId) {
+      await prisma.purchaseOrder.create({
+        data: {
+          branchId,
+          supplierId: 'seed-sup-pantry',
+          poNumber: 'PO-2026-001',
+          status: 'SENT',
+          expectedDate: new Date(Date.now() + 2 * 86_400_000),
+          notes: 'Weekly dairy and Thai paste restock',
+          totalAmount: 15 * 890 + 12 * 680,
+          createdById: ownerId,
+          items: {
+            create: [
+              { ingredientId: mozzarellaId, quantityOrdered: 15, unitCost: 890 },
+              { ingredientId: pasteId, quantityOrdered: 12, unitCost: 680 },
+            ],
+          },
+        },
+      });
+      await prisma.purchaseOrder.create({
+        data: {
+          branchId,
+          supplierId: 'seed-sup-seafood',
+          poNumber: 'PO-2026-002',
+          status: 'RECEIVED',
+          expectedDate: new Date(Date.now() - 86_400_000),
+          notes: 'Fresh Tiger Prawns delivery verified',
+          totalAmount: 15 * 950,
+          createdById: ownerId,
+          items: {
+            create: [
+              {
+                ingredientId: prawnsId,
+                quantityOrdered: 15,
+                unitCost: 950,
+                quantityReceived: 15,
+              },
+            ],
+          },
+        },
+      });
+    }
+  }
+
+  if ((await prisma.wasteLog.count({ where: { branchId } })) === 0) {
+    const herbsId = ingredientIdByKey.get('lemon_herbs');
+    const watermelonId = ingredientIdByKey.get('watermelon');
+    if (herbsId && watermelonId) {
+      await prisma.wasteLog.createMany({
+        data: [
+          {
+            branchId,
+            ingredientId: herbsId,
+            quantity: 0.4,
+            reason: 'SPOILED',
+            unitCostAtWaste: 180,
+            notes: 'Trimmed wilted mint stems',
+            createdById: ownerId,
+            createdAt: new Date(Date.now() - 2 * 86_400_000),
+          },
+          {
+            branchId,
+            ingredientId: watermelonId,
+            quantity: 1.2,
+            reason: 'PREP_TRIM',
+            unitCostAtWaste: 95,
+            notes: 'Juicer rind and prep trim',
+            createdById: ownerId,
+            createdAt: new Date(Date.now() - 86_400_000),
+          },
+        ],
       });
     }
   }
@@ -275,21 +364,118 @@ export async function seedOperationsData(prisma: PrismaClient, ctx: SeedOpsConte
     }
   }
 
-  // 6. Seed Paid Historical Orders for Reports, Customers & Accounting (idempotent)
+  // 6. Seed Live Display Sample & Paid Historical Orders for Reports, Customers & Accounting
+  // 6a. Ensure live Customer Display has both Preparing (#UB-1001) & Ready (#UB-1003) tickets
+  await prisma.kot.updateMany({
+    where: { order: { branchId, orderNumber: 'UB-1001' }, status: 'NEW' },
+    data: { status: 'PREPARING', acceptedAt: new Date() },
+  });
+  const readySampleExists = await prisma.order.findUnique({
+    where: { id: 'seed-ready-order-1' },
+  });
+  const mainStation = await prisma.kitchenStation.findFirst({
+    where: { branchId },
+    select: { id: true },
+  });
+  if (!readySampleExists) {
+    const readyCust = customerIds[3];
+    await prisma.order.create({
+      data: {
+        id: 'seed-ready-order-1',
+        branchId,
+        orderNumber: 'UB-1003',
+        type: 'TAKEAWAY',
+        status: 'OPEN',
+        channel: 'ONLINE',
+        acceptance: 'ACCEPTED',
+        acceptedAt: new Date(Date.now() - 12 * 60_000),
+        payIntent: 'CASH',
+        customerId: readyCust,
+        guestName: 'Farhana Kabir',
+        createdById: ownerId,
+        subtotal: 670,
+        taxAmount: 31.9,
+        totalAmount: 670,
+        items: {
+          create: [
+            {
+              menuItemId: 'demo-item-pad-thai',
+              nameSnapshot: 'Pad Thai Noodles',
+              unitPriceSnapshot: 420,
+              taxRateSnapshot: 5,
+              quantity: 1,
+              lineTotal: 420,
+              status: 'READY',
+            },
+            {
+              menuItemId: 'demo-item-fresh-mango-juice',
+              nameSnapshot: 'Fresh Mango Juice',
+              unitPriceSnapshot: 180,
+              taxRateSnapshot: 5,
+              quantity: 1,
+              lineTotal: 180,
+              status: 'READY',
+            },
+          ],
+        },
+      },
+    });
+    const createdReadyItems = await prisma.orderItem.findMany({
+      where: { orderId: 'seed-ready-order-1' },
+      select: { id: true },
+    });
+    if (createdReadyItems.length > 0) {
+      await prisma.kot.create({
+        data: {
+          orderId: 'seed-ready-order-1',
+          stationId: mainStation?.id,
+          ticketNumber: 'UB-1003-1',
+          status: 'READY',
+          acceptedAt: new Date(Date.now() - 10 * 60_000),
+          readyAt: new Date(Date.now() - 2 * 60_000),
+          items: {
+            create: createdReadyItems.map((it) => ({
+              orderItemId: it.id,
+              status: 'READY',
+            })),
+          },
+        },
+      });
+    }
+  }
+
+  const cashierId = staffUsers.find((u) => u.username === 'cashier1')?.id ?? ownerId;
+  const waiterId = staffUsers.find((u) => u.username === 'waiter1')?.id ?? ownerId;
+  const tablesForSeed = await prisma.table.findMany({
+    where: { floor: { branchId }, hidden: false },
+    orderBy: { number: 'asc' },
+    take: 6,
+  });
+
   const historicalOrders: {
     id: string;
     orderNumber: string;
+    type: 'DINE_IN' | 'TAKEAWAY';
     daysAgo: number;
+    hourOffset: number;
     method: 'CASH' | 'CARD' | 'BANK_TRANSFER';
     customerIdx: number;
+    staffId: string;
+    couponCode?: string;
+    discount?: number;
     items: { menuItemId: string; name: string; price: number; qty: number }[];
   }[] = [
     {
       id: 'seed-paid-order-1',
       orderNumber: 'UB-0995',
+      type: 'DINE_IN',
       daysAgo: 1,
+      hourOffset: 13,
       method: 'CASH',
       customerIdx: 1,
+      staffId: cashierId,
+      couponCode: 'URBAN10',
+      discount: 198,
       items: [
         { menuItemId: 'demo-item-tom-yum', name: 'Thai Tom Yum Goong Soup', price: 390, qty: 2 },
         { menuItemId: 'demo-item-pad-thai', name: 'Pad Thai Noodles', price: 420, qty: 2 },
@@ -299,9 +485,14 @@ export async function seedOperationsData(prisma: PrismaClient, ctx: SeedOpsConte
     {
       id: 'seed-paid-order-2',
       orderNumber: 'UB-0996',
+      type: 'DINE_IN',
       daysAgo: 1,
+      hourOffset: 20,
       method: 'CARD',
       customerIdx: 2,
+      staffId: waiterId,
+      couponCode: 'SEAFOOD150',
+      discount: 150,
       items: [
         { menuItemId: 'demo-item-seafood-platter', name: 'Crispy Seafood Platter', price: 1250, qty: 1 },
         { menuItemId: 'demo-item-garlic-prawns', name: 'Butter Garlic Prawns', price: 620, qty: 1 },
@@ -311,9 +502,12 @@ export async function seedOperationsData(prisma: PrismaClient, ctx: SeedOpsConte
     {
       id: 'seed-paid-order-3',
       orderNumber: 'UB-0997',
+      type: 'DINE_IN',
       daysAgo: 0,
+      hourOffset: 14,
       method: 'BANK_TRANSFER',
       customerIdx: 5,
+      staffId: ownerId,
       items: [
         { menuItemId: 'demo-item-beef-kacchi', name: 'Old Dhaka Beef Kacchi Biryani', price: 480, qty: 2 },
         { menuItemId: 'demo-item-mango-lassi', name: 'Fresh Mango Lassi', price: 180, qty: 2 },
@@ -323,36 +517,92 @@ export async function seedOperationsData(prisma: PrismaClient, ctx: SeedOpsConte
     {
       id: 'seed-paid-order-4',
       orderNumber: 'UB-0998',
+      type: 'TAKEAWAY',
       daysAgo: 0,
+      hourOffset: 12,
       method: 'CASH',
       customerIdx: 0,
+      staffId: cashierId,
       items: [
         { menuItemId: 'demo-item-thai-green-curry', name: 'Thai Green Curry Chicken', price: 460, qty: 1 },
         { menuItemId: 'demo-item-jasmine-rice', name: 'Steamed Jasmine Rice', price: 140, qty: 1 },
         { menuItemId: 'demo-item-watermelon-bowl', name: 'Chilled Watermelon Mint Bowl', price: 170, qty: 1 },
       ],
     },
+    {
+      id: 'seed-paid-order-5',
+      orderNumber: 'UB-0993',
+      type: 'DINE_IN',
+      daysAgo: 2,
+      hourOffset: 19,
+      method: 'CARD',
+      customerIdx: 4,
+      staffId: waiterId,
+      items: [
+        { menuItemId: 'demo-item-grilled-salmon', name: 'Grilled Norwegian Salmon', price: 890, qty: 1 },
+        { menuItemId: 'demo-item-thai-red-prawns', name: 'Thai Red Curry Prawns', price: 540, qty: 1 },
+        { menuItemId: 'demo-item-garlic-naan', name: 'Butter Garlic Naan', price: 90, qty: 2 },
+      ],
+    },
+    {
+      id: 'seed-paid-order-6',
+      orderNumber: 'UB-0994',
+      type: 'TAKEAWAY',
+      daysAgo: 3,
+      hourOffset: 18,
+      method: 'BANK_TRANSFER',
+      customerIdx: 1,
+      staffId: cashierId,
+      items: [
+        { menuItemId: 'demo-item-pepperoni-pizza', name: 'Classic Pepperoni Pizza', price: 590, qty: 1 },
+        { menuItemId: 'demo-item-french-fries', name: 'Crispy Salted French Fries', price: 160, qty: 1 },
+        { menuItemId: 'demo-item-cola', name: 'Chilled Soft Drink', price: 70, qty: 2 },
+      ],
+    },
   ];
 
-  for (const h of historicalOrders) {
+  for (const [idx, h] of historicalOrders.entries()) {
     const exists = await prisma.order.findUnique({ where: { id: h.id } });
-    if (exists) continue;
-    const when = new Date(Date.now() - h.daysAgo * 86_400_000 - 3_600_000);
-    const total = h.items.reduce((s, i) => s + i.price * i.qty, 0);
+    if (exists) {
+      if (h.discount && Number(exists.discountAmount) === 0) {
+        const total = Math.max(Number(exists.subtotal) - h.discount, 0);
+        await prisma.order.update({
+          where: { id: h.id },
+          data: {
+            discountAmount: h.discount,
+            couponCode: h.couponCode ?? null,
+            totalAmount: total,
+          },
+        });
+      }
+      continue;
+    }
+    const when = new Date();
+    when.setDate(when.getDate() - h.daysAgo);
+    when.setHours(h.hourOffset, 20, 0, 0);
+    if (when.getTime() > Date.now()) when.setTime(Date.now() - 2 * 3_600_000);
+
+    const subtotal = h.items.reduce((s, i) => s + i.price * i.qty, 0);
+    const discountAmount = h.discount ?? 0;
+    const total = Math.max(subtotal - discountAmount, 0);
     const tax = Number((total - total / 1.05).toFixed(2));
     const custId = customerIds[h.customerIdx];
+    const tableId = h.type === 'DINE_IN' ? tablesForSeed[idx % Math.max(1, tablesForSeed.length)]?.id : undefined;
 
     await prisma.order.create({
       data: {
         id: h.id,
         branchId,
         orderNumber: h.orderNumber,
-        type: 'DINE_IN',
+        type: h.type,
         status: 'PAID',
         channel: 'STAFF',
         customerId: custId,
-        createdById: ownerId,
-        subtotal: total,
+        tableId,
+        createdById: h.staffId,
+        subtotal,
+        discountAmount,
+        couponCode: h.couponCode ?? null,
         taxAmount: tax,
         totalAmount: total,
         billedAt: when,
@@ -371,6 +621,101 @@ export async function seedOperationsData(prisma: PrismaClient, ctx: SeedOpsConte
         payments: {
           create: [{ method: h.method, amount: total, createdAt: when }],
         },
+      },
+    });
+
+    if (custId) {
+      const earned = Math.floor(total / 100);
+      if (earned > 0) {
+        await prisma.pointsLedger.upsert({
+          where: { idempotencyKey: `seed-earn-${h.id}` },
+          update: {},
+          create: {
+            branchId,
+            customerId: custId,
+            delta: earned,
+            reason: 'EARN',
+            orderId: h.id,
+            idempotencyKey: `seed-earn-${h.id}`,
+            createdAt: when,
+          },
+        });
+      }
+    }
+  }
+
+  // 6b. Sample Reservations (table 5 reserved if available)
+  if ((await prisma.reservation.count({ where: { branchId } })) === 0) {
+    const t5 = tablesForSeed.find((t) => String(t.number) === '5');
+    const tonight = new Date();
+    tonight.setHours(19, 30, 0, 0);
+    if (tonight.getTime() < Date.now()) tonight.setDate(tonight.getDate() + 1);
+    const tomorrowLunch = new Date(tonight.getTime() + 17 * 3_600_000);
+
+    await prisma.reservation.create({
+      data: {
+        branchId,
+        customerName: 'Fatima Tuz Zahra',
+        phone: '01788112233',
+        guestCount: 4,
+        reservedAt: tonight,
+        durationMinutes: 90,
+        tableId: t5?.id ?? null,
+        status: 'RESERVED',
+        channel: 'STAFF',
+        specialRequests: 'Window side table for family dinner',
+      },
+    });
+    if (t5 && t5.status === 'AVAILABLE') {
+      await prisma.table.update({
+        where: { id: t5.id },
+        data: { status: 'RESERVED', statusSince: new Date() },
+      });
+    }
+    await prisma.reservation.create({
+      data: {
+        branchId,
+        customerName: 'Rafi Ahmed',
+        phone: '01855443322',
+        guestCount: 2,
+        reservedAt: tomorrowLunch,
+        durationMinutes: 60,
+        status: 'RESERVED',
+        channel: 'STAFF',
+        specialRequests: 'Quiet corner table',
+      },
+    });
+    const yestDinner = new Date(Date.now() - 86_400_000);
+    yestDinner.setHours(19, 0, 0, 0);
+    await prisma.reservation.create({
+      data: {
+        branchId,
+        customerName: 'Mehedi Hasan',
+        phone: '01722334455',
+        guestCount: 3,
+        reservedAt: yestDinner,
+        durationMinutes: 90,
+        status: 'COMPLETED',
+        channel: 'STAFF',
+      },
+    });
+  }
+  const hasPastReservation = await prisma.reservation.count({
+    where: { branchId, status: 'COMPLETED' },
+  });
+  if (hasPastReservation === 0) {
+    const yestDinner = new Date(Date.now() - 86_400_000);
+    yestDinner.setHours(19, 0, 0, 0);
+    await prisma.reservation.create({
+      data: {
+        branchId,
+        customerName: 'Mehedi Hasan',
+        phone: '01722334455',
+        guestCount: 3,
+        reservedAt: yestDinner,
+        durationMinutes: 90,
+        status: 'COMPLETED',
+        channel: 'STAFF',
       },
     });
   }
@@ -440,33 +785,125 @@ export async function seedOperationsData(prisma: PrismaClient, ctx: SeedOpsConte
   endOfToday.setHours(21, 0, 0, 0);
 
   if ((await prisma.shift.count({ where: { branchId } })) === 0) {
-    for (const u of allStaff) {
-      await prisma.shift.create({
-        data: {
-          branchId,
-          userId: u.id,
-          startsAt: startOfToday,
-          endsAt: endOfToday,
-          note: 'Regular Day Shift',
-        },
-      });
+    for (let dayOffset = 0; dayOffset < 6; dayOffset++) {
+      const s = new Date(startOfToday.getTime() + dayOffset * 86_400_000);
+      s.setHours(10, 0, 0, 0);
+      const e = new Date(s);
+      e.setHours(22, 0, 0, 0);
+      if (s.getDay() === 5) continue; // Friday weekly off by default
+      for (const u of allStaff) {
+        await prisma.shift.create({
+          data: {
+            branchId,
+            userId: u.id,
+            startsAt: s,
+            endsAt: e,
+            note: 'Weekly Office Schedule',
+          },
+        });
+      }
     }
   }
   if ((await prisma.attendance.count({ where: { branchId } })) === 0) {
-    const checkInTime = new Date(Date.now() - 4 * 3_600_000);
+    const todayIn = new Date();
+    todayIn.setHours(9, 52, 0, 0);
+    if (todayIn.getTime() > Date.now()) todayIn.setTime(Date.now() - 2 * 3_600_000);
+    const yestIn = new Date(Date.now() - 86_400_000);
+    yestIn.setHours(9, 55, 0, 0);
+    const yestOut = new Date(yestIn);
+    yestOut.setHours(18, 10, 0, 0);
     for (const u of staffUsers) {
       await prisma.attendance.create({
         data: {
           branchId,
           userId: u.id,
-          clockInAt: checkInTime,
-          note: 'Checked in for counter & kitchen service',
+          clockInAt: todayIn,
+          note: 'Checked in on time for counter & kitchen service',
+        },
+      });
+      await prisma.attendance.create({
+        data: {
+          branchId,
+          userId: u.id,
+          clockInAt: yestIn,
+          clockOutAt: yestOut,
+          note: 'Completed regular shift',
         },
       });
     }
   }
 
-  // 9. Operations (Equipment & SOP Documents)
+  // 8b. Leave Requests & Payroll Run for Team overview
+  if ((await prisma.leaveRequest.count({ where: { branchId } })) === 0) {
+    const waiter = staffUsers.find((u) => u.username === 'waiter1');
+    const cashier = staffUsers.find((u) => u.username === 'cashier1');
+    const futureStart = new Date();
+    futureStart.setDate(futureStart.getDate() + 3);
+    futureStart.setUTCHours(0, 0, 0, 0);
+    const futureEnd = new Date(futureStart);
+    futureEnd.setDate(futureEnd.getDate() + 1);
+    if (waiter) {
+      await prisma.leaveRequest.create({
+        data: {
+          branchId,
+          userId: waiter.id,
+          type: 'ANNUAL',
+          startDate: futureStart,
+          endDate: futureEnd,
+          reason: 'Family occasion in Gazipur',
+          status: 'PENDING',
+        },
+      });
+    }
+    if (cashier) {
+      const prevDay = new Date();
+      prevDay.setDate(prevDay.getDate() - 4);
+      prevDay.setUTCHours(0, 0, 0, 0);
+      await prisma.leaveRequest.create({
+        data: {
+          branchId,
+          userId: cashier.id,
+          type: 'SICK',
+          startDate: prevDay,
+          endDate: prevDay,
+          reason: 'Medical checkup',
+          status: 'APPROVED',
+          decidedById: ownerId,
+          decidedAt: new Date(prevDay.getTime() + 3_600_000),
+        },
+      });
+    }
+  }
+
+  if ((await prisma.payrollRun.count({ where: { branchId } })) === 0) {
+    const end = new Date();
+    end.setUTCHours(0, 0, 0, 0);
+    const start = new Date(end);
+    start.setDate(start.getDate() - 14);
+    const totalNet = allStaff.reduce((s, u) => s + (salaryByRole[u.username ?? ''] ?? 20000), 0);
+    await prisma.payrollRun.create({
+      data: {
+        branchId,
+        periodStart: start,
+        periodEnd: end,
+        status: 'DRAFT',
+        totalNet,
+        lines: {
+          create: allStaff.map((u) => {
+            const salary = salaryByRole[u.username ?? ''] ?? 20000;
+            return {
+              userId: u.id,
+              hoursWorked: 96,
+              basePay: salary,
+              netPay: salary,
+            };
+          }),
+        },
+      },
+    });
+  }
+
+  // 9. Operations (Equipment, Service Logs & SOP Documents)
   if ((await prisma.equipment.count({ where: { branchId } })) === 0) {
     const nextMonth = new Date(Date.now() + 25 * 86_400_000);
     const lastMonth = new Date(Date.now() - 15 * 86_400_000);
@@ -478,6 +915,19 @@ export async function seedOperationsData(prisma: PrismaClient, ctx: SeedOpsConte
         { branchId, name: 'Epson 80mm POS & KOT Printer', location: 'Cashier Desk', serviceIntervalDays: 90, lastServicedAt: lastMonth, nextDueAt: nextMonth, isActive: true },
       ],
     });
+  }
+  const existingEq = await prisma.equipment.findMany({ where: { branchId } });
+  for (const eq of existingEq) {
+    if ((await prisma.serviceLog.count({ where: { equipmentId: eq.id } })) === 0) {
+      await prisma.serviceLog.create({
+        data: {
+          equipmentId: eq.id,
+          servicedAt: eq.lastServicedAt ?? new Date(Date.now() - 15 * 86_400_000),
+          cost: 1200,
+          note: `Routine calibration and safety inspection for ${eq.name}`,
+        },
+      });
+    }
   }
   if ((await prisma.document.count({ where: { branchId } })) === 0) {
     await prisma.document.createMany({

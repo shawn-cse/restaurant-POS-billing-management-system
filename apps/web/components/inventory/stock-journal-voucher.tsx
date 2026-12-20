@@ -6,6 +6,7 @@ import { ItemCombobox } from "@/components/inventory/item-combobox";
 import { SearchSelect } from "@/components/ui/search-select";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -197,7 +198,7 @@ export function StockJournalVoucher({ branchId, open, onOpenChange, productId, c
           {!review ? (
             <div className="flex flex-col gap-4">
               <section aria-label="Voucher details" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-                <div className="col-span-2 flex flex-col gap-1.5 md:col-span-1"><Label htmlFor="v-when">Date and time</Label><Input id="v-when" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} /></div>
+                <div className="col-span-2 flex flex-col gap-1.5 md:col-span-1"><Label htmlFor="v-when">Date and time</Label><DateTimePicker id="v-when" value={when} onValueChange={setWhen} /></div>
                 <div className="flex flex-col gap-1.5"><Label htmlFor="v-batch">Batch / reference no.</Label><Input id="v-batch" value={batchRef} onChange={(e) => setBatchRef(e.target.value)} placeholder="Optional, e.g. MOMO-12" /></div>
                 <div className="flex flex-col gap-1.5">
                   <Label htmlFor="v-loc">Location / godown</Label>

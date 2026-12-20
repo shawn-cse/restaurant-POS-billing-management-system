@@ -100,6 +100,22 @@ export function usePayrollRuns(branchId: string | null) {
     enabled: !!branchId,
   });
 }
+export interface WeeklySchedule {
+  workDays: number[];
+  officeStartTime: string;
+  officeEndTime: string;
+  graceMinutes: number;
+  syncedShifts?: number;
+}
+
+export function useWeeklySchedule(branchId: string | null) {
+  return useQuery({
+    queryKey: ["hr", "weekly-schedule", branchId],
+    queryFn: () => api.get<WeeklySchedule>(`/hr/weekly-schedule?${q(branchId)}`),
+    enabled: !!branchId,
+  });
+}
+
 export function usePayrollRun(branchId: string | null, id: string | null) {
   return useQuery({
     queryKey: ["hr", "payroll", branchId, id],
@@ -173,6 +189,11 @@ export function useHrActions(branchId: string | null) {
     }),
     deleteRun: useMutation({
       mutationFn: (id: string) => api.delete(`/hr/payroll/${id}?${q(branchId)}`),
+      onSuccess: done,
+    }),
+    saveWeeklySchedule: useMutation({
+      mutationFn: (dto: WeeklySchedule & { applyToStaff?: boolean }) =>
+        api.put<WeeklySchedule>(`/hr/weekly-schedule?${q(branchId)}`, dto),
       onSuccess: done,
     }),
   };

@@ -20,6 +20,7 @@ import {
   payrollRunSchema,
   shiftSchema,
   staffPaySchema,
+  weeklyScheduleSchema,
   type LeaveRequestDto,
   type PayrollLineAdjustDto,
   type PayrollPayDto,
@@ -27,6 +28,7 @@ import {
   type SessionUser,
   type ShiftDto,
   type StaffPayDto,
+  type WeeklyScheduleDto,
 } from '@urbanbite/types';
 import { Auth } from '../../common/decorators/auth.decorator';
 import { AuditAction } from '../../audit/audit-action';
@@ -97,6 +99,30 @@ export class HrController {
   ) {
     await this.access(u, branchId);
     return this.hr.deleteShift(branchId, id);
+  }
+
+  // --- Weekly Office Schedule ---
+  @Auth()
+  @Get('weekly-schedule')
+  async getWeeklySchedule(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+  ) {
+    await this.access(u, branchId);
+    return this.hr.getWeeklySchedule(branchId);
+  }
+
+  @Auth('staff.manage')
+  @AuditAction('hr.weekly_schedule_saved', 'Branch')
+  @Put('weekly-schedule')
+  @UsePipes(new ZodValidationPipe(weeklyScheduleSchema))
+  async saveWeeklySchedule(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Body() body: WeeklyScheduleDto,
+  ) {
+    await this.access(u, branchId);
+    return this.hr.saveWeeklySchedule(branchId, body);
   }
 
   // --- Leave ---

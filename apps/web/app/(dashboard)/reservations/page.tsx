@@ -4,7 +4,6 @@ import type { ReservationStatusDto } from "@urbanbite/types";
 import { Check, X, Users } from "lucide-react";
 import { useState } from "react";
 import { AddReservationDialog } from "@/components/reservations/add-reservation-dialog";
-import { ChannelBadge } from "@/components/orders/channel-badges";
 import { ReservationManageDialog } from "@/components/reservations/reservation-manage-dialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -45,8 +44,7 @@ export default function ReservationsPage() {
   const tables = floors?.flatMap((f) => f.tables) ?? [];
   const updateStatus = useUpdateReservationStatus(branchId);
   const [selected, setSelected] = useState<Reservation | null>(null);
-  const [channel, setChannel] = useState<"all" | "ONLINE" | "STAFF">("all");
-  const visible = reservations?.filter((r) => channel === "all" || r.channel === channel);
+  const visible = reservations;
 
   return (
     <div className="flex flex-col gap-6">
@@ -55,7 +53,7 @@ export default function ReservationsPage() {
           <h1 className="text-[32px] font-semibold tracking-tight text-foreground">
             Reservations
           </h1>
-          <p className="text-sm text-muted-foreground">Upcoming bookings across all floors</p>
+          <p className="text-sm text-muted-foreground">Table bookings — reserving marks a table busy until freed</p>
         </div>
         <AddReservationDialog branchId={branchId} tables={tables} />
       </div>
@@ -66,30 +64,6 @@ export default function ReservationsPage() {
         open={!!selected}
         onOpenChange={(open) => !open && setSelected(null)}
       />
-
-      <div className="flex flex-wrap gap-2">
-        {(
-          [
-            ["all", "All"],
-            ["ONLINE", "Online"],
-            ["STAFF", "Offline / walk-in"],
-          ] as const
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setChannel(key)}
-            className={cn(
-              "rounded-full border px-3.5 py-1 text-xs transition-colors",
-              channel === key
-                ? "border-primary bg-primary text-primary-foreground"
-                : "border-border text-muted-foreground hover:bg-secondary",
-            )}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
 
       <Card className="flex flex-col divide-y divide-border p-2">
         {isLoading ? (
@@ -109,7 +83,6 @@ export default function ReservationsPage() {
               >
                 <span className="flex items-center gap-2 text-sm font-medium text-foreground">
                   {r.customerName}
-                  <ChannelBadge channel={r.channel} />
                 </span>
                 <span className="flex items-center gap-2 text-xs text-muted-foreground">
                   <Users className="h-3 w-3" />

@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     Smart, offline-aware prerequisite check, cached install/build, and launcher for UrbanBite.
 
@@ -438,7 +438,7 @@ try {
         Write-Success "Status: ONLINE (internet connection verified)"
     }
     else {
-        Write-Warn "Status: OFFLINE (no internet detected — using cached local resources & offline validation)"
+        Write-Warn "Status: OFFLINE (no internet detected - using cached local resources and offline validation)"
     }
 
     # 2. Node & pnpm Prerequisites
@@ -455,7 +455,7 @@ try {
     }
     elseif (-not $ForceInstall -and $installStampValid) {
         Write-Step "Checking Workspace Dependencies"
-        Write-Success "Already downloaded and up to date — skipping 'pnpm install'"
+        Write-Success "Already downloaded and up to date - skipping 'pnpm install'"
     }
     else {
         Write-Step "Installing Workspace Dependencies"
@@ -497,7 +497,7 @@ try {
     }
     elseif (-not $ForceBuild -and $buildStampValid) {
         Write-Step "Checking Project Build"
-        Write-Success "Build artifacts verified & unchanged — skipping rebuild"
+        Write-Success "Build artifacts verified & unchanged - skipping rebuild"
     }
     else {
         Write-Step "Building Project (pnpm build)"
@@ -517,7 +517,7 @@ try {
     }
 
     # 6. Pre-launch Port Validation & URLs
-    $openPath = if ($Order) { '/order' } else { '/login' }
+    $openPath = if ($Order) { '/customer/order' } else { '/login' }
     $targetBrowserUrl = "$($config.FrontendUrl)$openPath"
 
     $feOwner = Get-PortProcessInfo -Port $config.FrontendPort
@@ -528,7 +528,7 @@ try {
     Write-Info "Network         : $(if ($isOnline) { 'Online' } else { 'Offline' })"
     Write-Info "Staff Login     : $($config.FrontendUrl)/login"
     Write-Info "Homepage        : $($config.FrontendUrl)/"
-    Write-Info "Self-Order (QR) : $($config.FrontendUrl)/order"
+    Write-Info "Self-Order (QR) : $($config.FrontendUrl)/customer/order"
     Write-Info "Customer Screen : $($config.FrontendUrl)/customer-display"
     Write-Info "Kitchen (KDS)   : $($config.FrontendUrl)/kds"
     Write-Info "Setup completed in $([math]::Round($stopwatch.Elapsed.TotalSeconds, 1))s"

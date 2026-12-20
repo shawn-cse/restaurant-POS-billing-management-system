@@ -8,6 +8,7 @@ import { SearchSelect } from "@/components/ui/search-select";
 import { WASTE_REASONS } from "@/components/inventory/log-waste-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -321,7 +322,7 @@ export function JournalEntryForm({
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="sj-when">Date and time</Label>
-            <Input id="sj-when" type="datetime-local" value={when} max={maxWhen} onChange={(e) => { setWhen(e.target.value); setErrors((x) => drop(x, "when")); }} aria-invalid={!!errors.when || undefined} aria-describedby={errors.when ? "err-when" : undefined} className="h-10" />
+            <DateTimePicker id="sj-when" value={when} max={maxWhen} onValueChange={(next) => { setWhen(next); setErrors((x) => drop(x, "when")); }} />
             {errors.when && <p id="err-when" className="text-xs text-destructive">{errors.when}</p>}
           </div>
           <div className="flex flex-col gap-1.5">

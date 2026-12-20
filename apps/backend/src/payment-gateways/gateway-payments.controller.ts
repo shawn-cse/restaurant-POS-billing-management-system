@@ -177,13 +177,18 @@ export class GatewayPaymentsPublicController {
     @Res() res: Response,
   ) {
     let gp = gpQuery ?? '';
-    if (!gp && body && typeof body.tran_id === 'string') gp = body.tran_id;
-    if (!gp && body && typeof body.value_a === 'string') gp = body.value_a;
-    if (!gp && req.rawBody) {
-      const params = new URLSearchParams(req.rawBody.toString('utf8'));
-      gp = params.get('tran_id') ?? params.get('value_a') ?? '';
+    let valId = '';
+    if (body) {
+      if (!gp && typeof body.tran_id === 'string') gp = body.tran_id;
+      if (!gp && typeof body.value_a === 'string') gp = body.value_a;
+      if (typeof body.val_id === 'string') valId = body.val_id;
     }
-    await this.svc.handleSslCommerzCallback(outcome, gp);
+    if ((!gp || !valId) && req.rawBody) {
+      const params = new URLSearchParams(req.rawBody.toString('utf8'));
+      if (!gp) gp = params.get('tran_id') ?? params.get('value_a') ?? '';
+      if (!valId) valId = params.get('val_id') ?? '';
+    }
+    await this.svc.handleSslCommerzCallback(outcome, gp, valId || undefined);
     const target = `/pay/return?gp=${encodeURIComponent(gp)}&outcome=${encodeURIComponent(outcome)}`;
     res.redirect(303, target);
   }
@@ -194,10 +199,11 @@ export class GatewayPaymentsPublicController {
     @Param('outcome') outcome: string,
     @Query('gp') gpQuery: string | undefined,
     @Query('tran_id') tranId: string | undefined,
+    @Query('val_id') valId: string | undefined,
     @Res() res: Response,
   ) {
     const gp = gpQuery ?? tranId ?? '';
-    await this.svc.handleSslCommerzCallback(outcome, gp);
+    await this.svc.handleSslCommerzCallback(outcome, gp, valId);
     const target = `/pay/return?gp=${encodeURIComponent(gp)}&outcome=${encodeURIComponent(outcome)}`;
     res.redirect(303, target);
   }

@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { zonedRange } from '../../common/time';
+import { localDate, zonedRange } from '../../common/time';
 import { BranchTimeService } from '../../common/services/branch-time.service';
 import { AuditService } from '../../audit/audit.service';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -170,21 +170,80 @@ export class AttendanceService {
 
   /** Records for a branch, optionally one local day (YYYY-MM-DD) or one user. */
   async list(branchId: string, date?: string, userId?: string) {
+    const tz = await this.time.tzForBranch(branchId);
     let range: { gte: Date; lt: Date } | undefined;
     if (date) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)))
         throw new BadRequestException('date must be YYYY-MM-DD');
-      range = zonedRange(date, date, await this.time.tzForBranch(branchId));
+      range = zonedRange(date, date, tz);
     }
-    return this.prisma.attendance.findMany({
-      where: {
-        branchId,
-        ...(userId ? { userId } : {}),
-        ...(range ? { clockInAt: range } : {}),
-      },
-      include: WITH_USER,
-      orderBy: { clockInAt: 'desc' },
-      take: 500,
+    const [records, branch] = await Promise.all([
+      this.prisma.attendance.findMany({
+        where: {
+          branchId,
+          ...(userId ? { userId } : {}),
+          ...(range ? { clockInAt: range } : {}),
+        },
+        include: WITH_USER,
+        orderBy: { clockInAt: 'desc' },
+        take: 500,
+      }),
+      this.prisma.branch.findUnique({
+        where: { id: branchId },
+        select: {
+          officeDays: true,
+          officeStartTime: true,
+          officeEndTime: true,
+          officeGraceMinutes: true,
+        },
+      }),
+    ]);
+
+    const workDays = new Set(
+      (branch?.officeDays ?? '6,0,1,2,3,4')
+        .split(',')
+        .map((n) => Number(n.trim()))
+        .filter((n) => Number.isInteger(n)),
+    );
+    const [startH, startM] = (branch?.officeStartTime ?? '10:00')
+      .split(':')
+      .map(Number);
+    const grace = branch?.officeGraceMinutes ?? 15;
+
+    return records.map((rec) => {
+      const ymd = localDate(rec.clockInAt, tz);
+      const dayMidnight = zonedRange(ymd, ymd, tz).gte;
+      const weekday = new Date(`${ymd}T12:00:00Z`).getUTCDay();
+      const scheduledStart = new Date(
+        dayMidnight.getTime() + (startH * 60 + startM) * 60_000,
+      );
+      const isWorkDay = workDays.has(weekday);
+      const diffMins = Math.round(
+        (rec.clockInAt.getTime() - scheduledStart.getTime()) / 60_000,
+      );
+      const lateMinutes = isWorkDay && diffMins > grace ? diffMins : 0;
+      const punctuality: 'ON_TIME' | 'LATE' | 'OFF_DAY' = !isWorkDay
+        ? 'OFF_DAY'
+        : lateMinutes > 0
+          ? 'LATE'
+          : 'ON_TIME';
+      const workedMinutes = rec.clockOutAt
+        ? Math.max(
+            0,
+            Math.round(
+              (rec.clockOutAt.getTime() - rec.clockInAt.getTime()) / 60_000,
+            ) - (rec.breakMinutes ?? 0),
+          )
+        : null;
+
+      return {
+        ...rec,
+        punctuality,
+        lateMinutes,
+        workedMinutes,
+        officeStartTime: branch?.officeStartTime ?? '10:00',
+        officeEndTime: branch?.officeEndTime ?? '22:00',
+      };
     });
   }
 

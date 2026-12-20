@@ -208,7 +208,7 @@ export const sslcommerzAdapter: PaymentGatewayAdapter = {
     };
   },
 
-  async fetchStatus(ctx, providerRef): Promise<RemoteStatus> {
+  async fetchStatus(ctx, providerRef, providerPaymentId): Promise<RemoteStatus> {
     const storeId = ctx.credentials.storeId?.trim();
     const storePassword = ctx.credentials.storePassword?.trim();
     if (!storeId || !storePassword) {
@@ -216,6 +216,32 @@ export const sslcommerzAdapter: PaymentGatewayAdapter = {
     }
 
     const host = hostFor(ctx.mode);
+    const valId = providerPaymentId?.trim();
+    if (valId) {
+      const valUrl = `${host}/validator/api/validationserverAPI.php?val_id=${encodeURIComponent(valId)}&store_id=${encodeURIComponent(storeId)}&store_passwd=${encodeURIComponent(storePassword)}&v=1&format=json`;
+      const valRes = await gatewayFetch<SslValidationItem & { APIConnect?: string; failedreason?: string }>(valUrl, {
+        timeoutMs: 12_000,
+      }).catch(() => null);
+      if (valRes && valRes.APIConnect !== 'FAILED' && valRes.status) {
+        const currency = (valRes.currency || 'BDT').toUpperCase();
+        const amountNum = Number(valRes.amount ?? 0);
+        const minor = Number.isFinite(amountNum) ? toMinor(amountNum, currency) : 0;
+        const st = valRes.status.toUpperCase();
+        let state: RemoteStatus['state'] = 'PENDING';
+        if (st === 'VALID' || st === 'VALIDATED') state = 'PAID';
+        else if (st === 'FAILED') state = 'FAILED';
+        else if (st === 'CANCELLED' || st === 'EXPIRED') state = 'EXPIRED';
+        return {
+          state,
+          paidMinor: state === 'PAID' ? minor : 0,
+          requestedMinor: minor,
+          currency,
+          reference: valRes.tran_id ?? providerRef,
+          providerPaymentId: valRes.bank_tran_id || valRes.val_id || valId,
+        };
+      }
+    }
+
     const url = `${host}/validator/api/merchantTransIDvalidationAPI.php?tran_id=${encodeURIComponent(providerRef)}&store_id=${encodeURIComponent(storeId)}&store_passwd=${encodeURIComponent(storePassword)}&format=json`;
     const res = await gatewayFetch<SslMerchantQueryResponse>(url, {
       timeoutMs: 12_000,

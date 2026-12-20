@@ -89,9 +89,9 @@ export default function CustomersPage() {
                     {c._count.orders} {c._count.orders === 1 ? "order" : "orders"}
                   </span>
                 )}
-                <span className="flex items-center gap-1">
-                  <Star className="h-3.5 w-3.5" />
-                  {c.loyaltyPoints} pts
+                <span className="flex items-center gap-1 font-medium text-foreground">
+                  <Star className="h-3.5 w-3.5 text-primary" />
+                  {c.loyaltyPoints} pts <span className="text-muted-foreground">(≈ Tk. {c.loyaltyPoints})</span>
                 </span>
                 {Number(c.walletBalance) > 0 && (
                   <span className="flex items-center gap-1">

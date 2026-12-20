@@ -1,16 +1,14 @@
 "use client";
 
-import { LayoutGrid, Plus } from "lucide-react";
+import { CheckCircle2, LayoutGrid, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { CreateTablesDialog, ManageTablesDialog } from "@/components/tables/bulk-tables-dialogs";
-import { GuestCodesPanel } from "@/components/tables/guest-codes-panel";
 import { LayoutsBar } from "@/components/tables/layouts-bar";
 import { AddFloorDialog } from "@/components/tables/add-floor-dialog";
 import { EditableTableTile } from "@/components/tables/editable-table-tile";
 import { RenameFloorDialog } from "@/components/tables/rename-floor-dialog";
 import { TableEditorDialog } from "@/components/tables/table-editor-dialog";
 import { TableTile } from "@/components/tables/table-tile";
-import { WaitlistPanel } from "@/components/tables/waitlist-panel";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { BranchNotice } from "@/components/layout/branch-notice";
@@ -20,7 +18,7 @@ import { ResponsiveTabs } from "@/components/ui/nav-picker";
 import { TableRequestsBar } from "@/components/tables/table-requests-bar";
 import { hasPermission, useCurrentUser } from "@/hooks/use-auth";
 import { useBranch } from "@/hooks/use-branch";
-import { useFloors, type RestaurantTable } from "@/hooks/use-tables";
+import { useFloors, useUpdateTableStatus, type RestaurantTable } from "@/hooks/use-tables";
 
 export default function TablesPage() {
   const { branchId } = useBranch();
@@ -62,7 +60,8 @@ export default function TablesPage() {
 
   const activeFloor = floors?.find((f) => f.id === (activeFloorId ?? floors[0]?.id));
   const allTables = floors?.flatMap((f) => f.tables) ?? [];
-  const availableTables = allTables.filter((t) => t.status === "AVAILABLE");
+  const busyTables = allTables.filter((t) => t.status !== "AVAILABLE");
+  const updateTableStatus = useUpdateTableStatus(branchId);
 
   const canvasWidth = activeFloor
     ? Math.max(600, ...activeFloor.tables.map((t) => t.posX + t.width + 40))
@@ -207,9 +206,46 @@ export default function TablesPage() {
             </div>
           </div>
 
-          <div className="flex flex-col gap-6">
-            <WaitlistPanel branchId={branchId} availableTables={availableTables} />
-            {!editMode && <GuestCodesPanel branchId={branchId} floors={floors} />}
+          <div className="flex flex-col gap-4">
+            <Card className="flex flex-col gap-3 p-5">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-semibold text-foreground">Occupied &amp; Reserved Tables</h2>
+                  <p className="text-xs text-muted-foreground">
+                    Busy tables cannot be selected for new Dine-in orders until marked available.
+                  </p>
+                </div>
+                <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium tabular-nums">
+                  {allTables.length - busyTables.length}/{allTables.length} free
+                </span>
+              </div>
+              {busyTables.length === 0 ? (
+                <p className="rounded-lg border border-border bg-secondary/30 px-3 py-4 text-center text-xs text-muted-foreground">
+                  All tables are currently available.
+                </p>
+              ) : (
+                <div className="flex flex-col divide-y divide-border rounded-lg border border-border">
+                  {busyTables.map((t) => (
+                    <div key={t.id} className="flex items-center justify-between gap-2 px-3 py-2.5 text-sm">
+                      <div>
+                        <p className="font-medium text-foreground">{t.name ?? `Table ${t.number}`}</p>
+                        <p className="text-xs capitalize text-muted-foreground">{t.status.replaceAll("_", " ").toLowerCase()}</p>
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={updateTableStatus.isPending}
+                        onClick={() => updateTableStatus.mutate({ id: t.id, status: "AVAILABLE" })}
+                      >
+                        <CheckCircle2 className="mr-1.5 h-3.5 w-3.5 text-success" />
+                        Mark Available
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
           </div>
         </div>
       ) : (

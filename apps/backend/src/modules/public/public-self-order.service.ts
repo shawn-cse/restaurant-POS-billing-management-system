@@ -240,7 +240,7 @@ export class PublicSelfOrderService {
       }
     }
 
-    if (dto.orderType === 'DINE_IN') {
+      if (dto.orderType === 'DINE_IN') {
       if (!dto.tableId) {
         throw new BadRequestException('Please select a table for dine-in');
       }
@@ -249,11 +249,13 @@ export class PublicSelfOrderService {
           id: dto.tableId,
           floor: { branchId: branch.id },
           hidden: false,
-          status: { not: 'OUT_OF_SERVICE' },
+          status: 'AVAILABLE',
         },
       });
       if (!table) {
-        throw new BadRequestException('Selected table is not available');
+        throw new BadRequestException(
+          'Selected table is currently occupied or reserved. Please pick an available table.',
+        );
       }
     }
 
@@ -291,6 +293,7 @@ export class PublicSelfOrderService {
       },
       {
         channel: 'ONLINE',
+        requireAcceptance: true,
         payIntent: dto.payment,
         heldForPayment: dto.payment === 'ONLINE',
       },
@@ -376,6 +379,7 @@ export class PublicSelfOrderService {
       orderNumber: order.orderNumber,
       type: order.type,
       status: order.status,
+      acceptance: order.acceptance,
       paid: order.status === 'PAID',
       payIntent: order.payIntent,
       heldForPayment: order.heldForPayment,
@@ -405,7 +409,7 @@ export class PublicSelfOrderService {
       },
     });
     if (!order) throw new NotFoundException('Order not found');
-    if (order.status !== 'OPEN') {
+    if (order.status !== 'OPEN' && order.status !== 'BILLED') {
       throw new BadRequestException('Order is no longer open for payment');
     }
     if (order.payIntent !== 'ONLINE') {

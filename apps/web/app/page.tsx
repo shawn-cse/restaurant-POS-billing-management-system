@@ -24,7 +24,7 @@ export default function HomePage() {
     () => "",
   );
   const [copied, setCopied] = useState(false);
-  const selfOrderUrl = origin ? `${origin}/order` : "/order";
+  const selfOrderUrl = origin ? `${origin}/customer/order` : "/customer/order";
 
   return (
     <main className="relative flex min-h-dvh flex-col items-center justify-center overflow-x-hidden bg-background px-4 py-6 sm:px-6 lg:px-8">
@@ -89,7 +89,7 @@ export default function HomePage() {
                   </div>
                   <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
                     <Link
-                      href="/order"
+                      href="/customer/order"
                       className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground shadow-xs hover:opacity-95"
                     >
                       <ExternalLink className="h-4 w-4" />

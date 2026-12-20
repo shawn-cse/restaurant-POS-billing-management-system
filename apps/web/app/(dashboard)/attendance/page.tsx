@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -8,9 +9,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { hasPermission, useCurrentUser } from "@/hooks/use-auth";
 import { useAttendance, useClock, useMyShift } from "@/hooks/use-attendance";
 import { useBranch } from "@/hooks/use-branch";
-import { useHrActions, useMyLeave } from "@/hooks/use-hr";
+import { useHrActions, useMyLeave, useWeeklySchedule } from "@/hooks/use-hr";
 import { toast } from "@/lib/toast";
 import { ApiError } from "@/lib/api";
+
+const DAY_SHORT: Record<number, string> = { 0: "Sun", 1: "Mon", 2: "Tue", 3: "Wed", 4: "Thu", 5: "Fri", 6: "Sat" };
 
 const time = (iso: string) =>
   new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -80,12 +83,27 @@ export default function AttendancePage() {
   const { clockIn, clockOut } = useClock(branchId);
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const { data: records, isLoading } = useAttendance(branchId, date, canManage);
+  const { data: weekly } = useWeeklySchedule(branchId);
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-[32px] font-semibold tracking-tight text-foreground">Attendance</h1>
-        <p className="text-sm text-muted-foreground">Clock in and out of your shift</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-[32px] font-semibold tracking-tight text-foreground">Attendance</h1>
+          <p className="text-sm text-muted-foreground">
+            {weekly
+              ? `Office Hours: ${weekly.officeStartTime} – ${weekly.officeEndTime} (${weekly.workDays.map((d) => DAY_SHORT[d]).join(", ")})`
+              : "Clock in and out of your shift"}
+          </p>
+        </div>
+        {canManage && (
+          <Link
+            href="/team?tab=schedule"
+            className="inline-flex h-9 items-center rounded-lg border border-border px-3 text-xs font-medium text-foreground hover:bg-secondary"
+          >
+            Configure Office Schedule
+          </Link>
+        )}
       </div>
 
       <Card className="flex items-center justify-between gap-4 p-5">
@@ -128,9 +146,28 @@ export default function AttendancePage() {
               </div>
             ) : records && records.length > 0 ? (
               records.map((r) => (
-                <div key={r.id} className="flex items-center justify-between gap-4 px-4 py-3 text-sm">
-                  <span className="font-medium text-foreground">{r.user.name}</span>
-                  <span className="text-muted-foreground">
+                <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
+                  <div className="flex items-center gap-2.5">
+                    <span className="font-medium text-foreground">{r.user.name}</span>
+                    {r.punctuality && (
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                          r.punctuality === "LATE"
+                            ? "bg-warning/15 text-warning"
+                            : r.punctuality === "OFF_DAY"
+                              ? "bg-secondary text-muted-foreground"
+                              : "bg-success/15 text-success"
+                        }`}
+                      >
+                        {r.punctuality === "LATE"
+                          ? `Late ${r.lateMinutes ?? 0}m`
+                          : r.punctuality === "OFF_DAY"
+                            ? "Off-day"
+                            : "On Time"}
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-muted-foreground tabular-nums">
                     {time(r.clockInAt)} – {r.clockOutAt ? time(r.clockOutAt) : "on shift"} ·{" "}
                     {duration(r.clockInAt, r.clockOutAt)}
                   </span>

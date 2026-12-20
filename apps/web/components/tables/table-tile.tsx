@@ -90,7 +90,15 @@ export function TableTile({
             <QrCode className="h-4 w-4" />
             View QR code
           </DropdownMenuItem>
-          {(table.status === "AVAILABLE" || table.status === "RESERVED") && (
+          {table.status !== "AVAILABLE" && (
+            <>
+              <DropdownMenuItem onClick={() => updateStatus.mutate({ id: table.id, status: "AVAILABLE" })}>
+                Mark Available
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </>
+          )}
+          {table.status === "AVAILABLE" && (
             <DropdownMenuItem onClick={() => router.push(`/pos?tableId=${table.id}`)}>
               <Plus className="h-4 w-4" />
               New order

@@ -1,11 +1,11 @@
 "use client";
 
-import { Clock, Trash2, X } from "lucide-react";
+import { Check, Download, Eye, Send, Trash2, X } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
+import { toast } from "@/lib/toast";
 import { ScanOrderInput } from "@/components/orders/scan-order-input";
 import { DeleteOrdersDialog } from "@/components/orders/delete-orders-dialog";
-import { TypeBadge } from "@/components/orders/channel-badges";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -14,7 +14,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { hasPermission, useCurrentUser } from "@/hooks/use-auth";
 import { useBranch } from "@/hooks/use-branch";
 import {
+  useAcceptOrder,
   useManagedOrders,
+  useRejectOrder,
   useReleaseOrder,
   type ManagedOrder,
   type OrderTab,
@@ -29,7 +31,6 @@ const TABS: { key: OrderTab; label: string }[] = [
   { key: "history", label: "History" },
 ];
 
-// One chip = one filter by how the order is fulfilled.
 const FILTERS: { key: string; label: string; type?: string }[] = [
   { key: "all", label: "All" },
   { key: "takeaway", label: "Takeaway", type: "TAKEAWAY" },
@@ -38,24 +39,19 @@ const FILTERS: { key: string; label: string; type?: string }[] = [
 
 const chip = (on: boolean) =>
   cn(
-    "rounded-full border px-3.5 py-1.5 text-sm transition-colors",
+    "rounded-full border px-3.5 py-1 text-xs font-medium transition-colors",
     on
       ? "border-primary bg-primary text-primary-foreground"
       : "border-border text-muted-foreground hover:bg-secondary",
   );
 
-function timeAgo(iso: string) {
-  const m = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
-  if (m < 1) return "just now";
-  if (m < 60) return `${m}m ago`;
-  const h = Math.round(m / 60);
-  return h < 24 ? `${h}h ago` : `${Math.round(h / 24)}d ago`;
+function fmtDateTime(iso: string) {
+  const d = new Date(iso);
+  return `${d.toLocaleDateString([], { month: "short", day: "numeric" })}, ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
 }
 
 function OrdersView() {
   const { branchId } = useBranch();
-  // Deep links from the dashboard (?tab=history&filter=online) pick the
-  // starting view; after that the chips and tabs drive it as before.
   const params = useSearchParams();
   const [tab, setTab] = useState<OrderTab>(() => {
     const t = params.get("tab");
@@ -66,21 +62,28 @@ function OrdersView() {
     return FILTERS.some((x) => x.key === f) ? (f as string) : "all";
   });
   const filter = FILTERS.find((f) => f.key === filterKey) ?? FILTERS[0];
+
   const { data: orders, isLoading } = useManagedOrders(branchId, tab, undefined, filter.type);
   const { data: pendingOrders } = useManagedOrders(branchId, "pending");
   const pendingCount = pendingOrders?.length ?? 0;
 
-  // Admin-only multi-select delete of finished transactions (History tab).
+  const acceptOrder = useAcceptOrder(branchId);
+  const rejectOrder = useRejectOrder(branchId);
+  const release = useReleaseOrder(branchId);
+
   const { data: me } = useCurrentUser();
   const canDelete =
     hasPermission(me?.user, "orders.delete") &&
     ["OWNER", "ADMINISTRATOR"].includes(me?.user.roleName ?? "");
+  const canAccept = hasPermission(me?.user, "orders.accept");
   const selectable = canDelete && tab === "history";
   const finished = (orders ?? []).filter((o) => o.status === "PAID" || o.status === "CANCELLED");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirmOpen, setConfirmOpen] = useState(false);
+
   const visibleSelected = finished.filter((o) => selected.has(o.id)).map((o) => o.id);
   const allSelected = finished.length > 0 && visibleSelected.length === finished.length;
+
   const toggle = (id: string) =>
     setSelected((prev) => {
       const next = new Set(prev);
@@ -91,119 +94,283 @@ function OrdersView() {
   const toggleAll = () =>
     setSelected(allSelected ? new Set() : new Set(finished.map((o) => o.id)));
 
+  const exportCsv = () => {
+    if (!orders || orders.length === 0) return;
+    const rows = [
+      ["Order #", "Source", "Type / Table", "Customer", "Phone", "Items", "Total", "Payment", "Status", "Date & Time"],
+      ...orders.map((o) => [
+        o.orderNumber,
+        o.channel === "ONLINE" ? "Self-Order" : "Staff",
+        o.table ? (o.table.name ?? `Table ${o.table.number}`) : o.type.replace("_", " "),
+        o.customer?.name ?? o.guestName ?? "Walk-in",
+        o.customer?.phone ?? "",
+        String(o.items.reduce((s, i) => s + i.quantity, 0)),
+        String(o.totalAmount),
+        o.status === "PAID"
+          ? "Paid"
+          : o.heldForPayment
+            ? "Online Pending"
+            : o.payIntent === "CASH"
+              ? "Cash Due"
+              : "Unpaid",
+        o.acceptance === "PENDING" ? "Needs Accept" : o.status,
+        new Date(o.createdAt).toLocaleString(),
+      ]),
+    ];
+    const csv = rows.map((r) => r.map((c) => `"${c.replace(/"/g, '""')}"`).join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `urbanbite-orders-${tab}.csv`;
+    a.click();
+  };
+
   return (
-    <div className="flex flex-col gap-5">
-      <div>
-        <h1 className="text-[32px] font-semibold tracking-tight text-foreground">Orders</h1>
-        <p className="text-sm text-muted-foreground">
-          Manage active orders and order history
-        </p>
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">Orders</h1>
+          <p className="text-xs text-muted-foreground sm:text-sm">
+            Live order sheet (newest to oldest) · Customer self-orders, Dine-in &amp; Takeaway
+          </p>
+        </div>
+        <Button type="button" variant="outline" size="sm" onClick={exportCsv} disabled={!orders?.length}>
+          <Download className="mr-1.5 h-3.5 w-3.5" />
+          Export Sheet (CSV)
+        </Button>
       </div>
 
       <ScanOrderInput branchId={branchId} />
 
-      <div className="flex flex-wrap gap-2">
-        {TABS.map((t) => (
-          <button key={t.key} type="button" onClick={() => {
-              setTab(t.key);
-              setSelected(new Set());
-            }} className={chip(tab === t.key)}>
-            {t.label}
-            {t.key === "pending" && pendingCount > 0 && (
-              <span className="ml-2 rounded-full bg-destructive px-1.5 text-xs text-white">
-                {pendingCount}
-              </span>
-            )}
-          </button>
-        ))}
-      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2">
+          {TABS.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => {
+                setTab(t.key);
+                setSelected(new Set());
+              }}
+              className={chip(tab === t.key)}
+            >
+              {t.label}
+              {t.key === "pending" && pendingCount > 0 && (
+                <span className="ml-1.5 rounded-full bg-destructive px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                  {pendingCount}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
 
-      <div className="flex flex-wrap gap-2">
-        {FILTERS.map((f) => (
-          <button
-            key={f.key}
-            type="button"
-            onClick={() => setFilterKey(f.key)}
-            className={cn(chip(filterKey === f.key), "py-1 text-xs")}
-          >
-            {f.label}
-          </button>
-        ))}
+        <div className="flex flex-wrap gap-1.5">
+          {FILTERS.map((f) => (
+            <button
+              key={f.key}
+              type="button"
+              onClick={() => setFilterKey(f.key)}
+              className={chip(filterKey === f.key)}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {selectable && finished.length > 0 && (
-        <label className="flex w-fit cursor-pointer items-center gap-2 text-sm text-muted-foreground">
-          <Checkbox checked={allSelected} onCheckedChange={toggleAll} aria-label="Select all transactions" />
-          Select all {finished.length}
-        </label>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-secondary/40 px-3 py-2 text-xs">
+          <div className="flex items-center gap-3">
+            <label className="flex cursor-pointer items-center gap-2 font-medium">
+              <Checkbox checked={allSelected} onCheckedChange={toggleAll} />
+              Select all ({finished.length})
+            </label>
+            {visibleSelected.length > 0 && (
+              <span className="text-muted-foreground">{visibleSelected.length} selected</span>
+            )}
+          </div>
+          {visibleSelected.length > 0 && (
+            <div className="flex items-center gap-2">
+              <Button variant="ghost" size="sm" onClick={() => setSelected(new Set())}>
+                <X className="h-3.5 w-3.5" /> Clear
+              </Button>
+              <Button variant="destructive" size="sm" onClick={() => setConfirmOpen(true)}>
+                <Trash2 className="h-3.5 w-3.5" /> Delete {visibleSelected.length}
+              </Button>
+            </div>
+          )}
+        </div>
       )}
 
-      <Card className="flex flex-col divide-y divide-border p-2">
+      <Card className="overflow-hidden border border-border">
         {isLoading ? (
           <div className="flex flex-col gap-2 p-4">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-16 rounded-lg" />
+            {Array.from({ length: 6 }).map((_, i) => (
+              <Skeleton key={i} className="h-10 rounded" />
             ))}
           </div>
         ) : orders && orders.length > 0 ? (
-          orders.map((o) => (
-            <OrderRow
-              key={o.id}
-              order={o}
-              selectable={selectable && (o.status === "PAID" || o.status === "CANCELLED")}
-              selected={selected.has(o.id)}
-              onToggle={() => toggle(o.id)}
-            />
-          ))
-        ) : (
-          <div className="flex flex-col items-center gap-1 py-16 text-center">
-            <p className="text-sm font-medium text-foreground">
-              {tab === "pending" ? "No orders waiting for you" : "No orders here"}
-            </p>
-            <p className="text-sm text-muted-foreground">
-              New orders will appear here.
-            </p>
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b border-border bg-secondary/60 font-semibold text-muted-foreground">
+                  {selectable && <th className="w-8 px-3 py-2.5" />}
+                  <th className="whitespace-nowrap px-3 py-2.5">Order #</th>
+                  <th className="whitespace-nowrap px-3 py-2.5">Source</th>
+                  <th className="whitespace-nowrap px-3 py-2.5">Type / Table</th>
+                  <th className="whitespace-nowrap px-3 py-2.5">Customer &amp; Phone</th>
+                  <th className="whitespace-nowrap px-3 py-2.5 text-center">Items</th>
+                  <th className="whitespace-nowrap px-3 py-2.5 text-right">Amount</th>
+                  <th className="whitespace-nowrap px-3 py-2.5">Payment</th>
+                  <th className="whitespace-nowrap px-3 py-2.5">Status</th>
+                  <th className="whitespace-nowrap px-3 py-2.5">Date &amp; Time</th>
+                  <th className="whitespace-nowrap px-3 py-2.5 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {orders.map((o: ManagedOrder) => {
+                  const canTick = selectable && (o.status === "PAID" || o.status === "CANCELLED");
+                  const isPaid = o.status === "PAID";
+                  const itemCount = o.items.reduce((s, i) => s + i.quantity, 0);
+                  const who = o.customer?.name ?? o.guestName ?? "Walk-in";
+                  const phone = o.customer?.phone;
+
+                  return (
+                    <tr
+                      key={o.id}
+                      onClick={() => openEntity("Order", o.id)}
+                      className="cursor-pointer transition-colors hover:bg-secondary/40"
+                    >
+                      {selectable && (
+                        <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
+                          {canTick && (
+                            <Checkbox
+                              checked={selected.has(o.id)}
+                              onCheckedChange={() => toggle(o.id)}
+                              aria-label={`Select order ${o.orderNumber}`}
+                            />
+                          )}
+                        </td>
+                      )}
+                      <td className="whitespace-nowrap px-3 py-2 font-semibold tabular-nums text-foreground">
+                        #{o.orderNumber}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2">
+                        <Badge variant={o.channel === "ONLINE" ? "default" : "secondary"} className="text-[10px]">
+                          {o.channel === "ONLINE" ? "Self-Order" : "Staff / POS"}
+                        </Badge>
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 font-medium text-foreground">
+                        {o.table ? (o.table.name ?? `Table ${o.table.number}`) : o.type.replace("_", " ")}
+                      </td>
+                      <td className="max-w-[180px] truncate px-3 py-2">
+                        <span className="font-medium text-foreground">{who}</span>
+                        {phone && <span className="ml-1.5 text-muted-foreground tabular-nums">{phone}</span>}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 text-center tabular-nums text-muted-foreground">
+                        {itemCount}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 text-right font-semibold tabular-nums text-foreground">
+                        {formatCurrency(o.totalAmount)}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2">
+                        {isPaid ? (
+                          <Badge className="bg-success/15 text-success text-[10px]">Paid</Badge>
+                        ) : o.heldForPayment ? (
+                          <Badge className="bg-warning/15 text-warning text-[10px]">Waiting Online Pay</Badge>
+                        ) : o.payIntent === "CASH" ? (
+                          <Badge variant="outline" className="text-[10px]">Cash Due</Badge>
+                        ) : (
+                          <Badge variant="outline" className="text-[10px]">Unpaid</Badge>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">
+                        {o.acceptance === "PENDING"
+                          ? "Awaiting Accept"
+                          : o.status === "OPEN"
+                            ? "In Kitchen"
+                            : o.status === "BILLED"
+                              ? "Billed"
+                              : o.status === "PAID"
+                                ? "Completed"
+                                : "Cancelled"}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 tabular-nums text-muted-foreground">
+                        {fmtDateTime(o.createdAt)}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 text-right" onClick={(e) => e.stopPropagation()}>
+                        <div className="inline-flex items-center justify-end gap-1">
+                          {canAccept && o.acceptance === "PENDING" && (
+                            <>
+                              <Button
+                                type="button"
+                                size="xs"
+                                disabled={acceptOrder.isPending}
+                                onClick={() =>
+                                  acceptOrder.mutate(o.id, {
+                                    onSuccess: () => toast.success(`Order #${o.orderNumber} sent to Kitchen`),
+                                  })
+                                }
+                              >
+                                <Check className="mr-1 h-3 w-3" />
+                                Accept
+                              </Button>
+                              <Button
+                                type="button"
+                                size="xs"
+                                variant="ghost"
+                                className="text-destructive hover:bg-destructive/10"
+                                disabled={rejectOrder.isPending}
+                                onClick={() =>
+                                  rejectOrder.mutate(
+                                    { orderId: o.id, reason: "Declined by counter" },
+                                    { onSuccess: () => toast.success(`Order #${o.orderNumber} declined`) },
+                                  )
+                                }
+                              >
+                                <X className="h-3 w-3" />
+                              </Button>
+                            </>
+                          )}
+                          {o.heldForPayment && o.acceptance !== "PENDING" && (
+                            <Button
+                              type="button"
+                              size="xs"
+                              variant="outline"
+                              disabled={release.isPending}
+                              onClick={() => release.mutate(o.id)}
+                            >
+                              <Send className="mr-1 h-3 w-3" />
+                              Send Kitchen
+                            </Button>
+                          )}
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant="ghost"
+                            onClick={() => openEntity("Order", o.id)}
+                            aria-label={`View order ${o.orderNumber}`}
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
+        ) : (
+          <p className="p-8 text-center text-sm text-muted-foreground">
+            {tab === "pending"
+              ? "No new self-orders waiting for acceptance."
+              : tab === "active"
+                ? "No active orders right now."
+                : "No orders in the past week."}
+          </p>
         )}
       </Card>
-
-      {/* Floating bar: transform/opacity only, instant under reduced motion */}
-      <div
-        aria-hidden={visibleSelected.length === 0}
-        className={cn(
-          "pointer-events-none fixed inset-x-0 bottom-6 z-40 flex justify-center px-4 transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none",
-          visibleSelected.length > 0 ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0",
-        )}
-      >
-        <div
-          className={cn(
-            "flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-2.5 shadow-[0_12px_32px_rgba(23,21,34,0.14)]",
-            visibleSelected.length > 0 && "pointer-events-auto",
-          )}
-        >
-          <span className="text-sm font-medium tabular-nums text-foreground" aria-live="polite">
-            {visibleSelected.length} selected
-          </span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            tabIndex={visibleSelected.length > 0 ? 0 : -1}
-            onClick={() => setSelected(new Set())}
-          >
-            <X className="h-4 w-4" aria-hidden /> Clear
-          </Button>
-          <Button
-            type="button"
-            variant="destructive"
-            size="sm"
-            tabIndex={visibleSelected.length > 0 ? 0 : -1}
-            onClick={() => setConfirmOpen(true)}
-          >
-            <Trash2 className="h-4 w-4" aria-hidden /> Delete
-          </Button>
-        </div>
-      </div>
 
       <DeleteOrdersDialog
         branchId={branchId}
@@ -216,89 +383,9 @@ function OrdersView() {
   );
 }
 
-function OrderRow({
-  order,
-  selectable,
-  selected,
-  onToggle,
-}: {
-  order: ManagedOrder;
-  selectable: boolean;
-  selected: boolean;
-  onToggle: () => void;
-}) {
-  const name = order.guestName ?? order.customer?.name ?? "Walk-in guest";
-  const summary = order.items.map((i) => `${i.quantity}× ${i.nameSnapshot}`).join(", ");
-  const rejected = order.acceptance === "REJECTED";
-  const { branchId } = useBranch();
-  const release = useReleaseOrder(branchId);
-  return (
-    <div
-      className={cn(
-        "flex items-start gap-1 rounded-lg transition-colors duration-150 motion-reduce:transition-none",
-        selected && "bg-primary/5",
-      )}
-    >
-      {selectable && (
-        <div className="flex h-full items-center py-4 pl-4">
-          <Checkbox
-            checked={selected}
-            onCheckedChange={onToggle}
-            aria-label={`Select transaction #${order.orderNumber}`}
-          />
-        </div>
-      )}
-    <button
-      type="button"
-      onClick={() => openEntity("Order", order.id)}
-      className="flex flex-1 items-start justify-between gap-4 rounded-lg px-4 py-3 text-left transition hover:bg-secondary/50"
-    >
-      <div className="flex min-w-0 flex-col gap-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm font-semibold text-foreground">#{order.orderNumber}</span>
-          <span className="text-sm text-foreground">{name}</span>
-          <TypeBadge type={order.type} />
-          {order.acceptance === "PENDING" && (
-            <Badge className="font-normal">Needs action</Badge>
-          )}
-          {order.status === "OPEN" && order.payIntent === "CASH" && (
-            <Badge variant="outline" className="border-warning font-normal text-warning">Cash due at register</Badge>
-          )}
-          {order.status === "OPEN" && order.heldForPayment && (
-            <>
-              <Badge variant="outline" className="border-warning font-normal text-warning">Waiting for online payment</Badge>
-              <Button size="xs" variant="outline" disabled={release.isPending} onClick={(e) => { e.stopPropagation(); release.mutate(order.id); }}>Send to kitchen anyway</Button>
-            </>
-          )}
-          {rejected && <Badge variant="secondary" className="font-normal">Rejected</Badge>}
-          {!rejected && order.status === "CANCELLED" && (
-            <Badge variant="secondary" className="font-normal">Cancelled</Badge>
-          )}
-        </div>
-        <span className="truncate text-xs text-muted-foreground">{summary}</span>
-        {order.type === "DELIVERY" && order.deliveryAddress && (
-          <span className="truncate text-xs text-muted-foreground">
-            📍 {order.deliveryAddress}
-            {order.deliveryLat != null ? " · location shared" : ""}
-          </span>
-        )}
-      </div>
-      <div className="flex shrink-0 flex-col items-end gap-1">
-        <span className="text-sm font-medium tabular-nums text-foreground">
-          {formatCurrency(order.totalAmount)}
-        </span>
-        <span className="flex items-center gap-1 text-xs text-muted-foreground">
-          <Clock className="h-3 w-3" /> {timeAgo(order.createdAt)}
-        </span>
-      </div>
-    </button>
-    </div>
-  );
-}
-
 export default function OrdersPage() {
   return (
-    <Suspense fallback={<Skeleton className="h-96 rounded-2xl" />}>
+    <Suspense>
       <OrdersView />
     </Suspense>
   );

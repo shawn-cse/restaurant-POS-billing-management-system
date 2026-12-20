@@ -80,7 +80,7 @@ function Return() {
       )}
       <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
         <Link
-          href="/order"
+          href="/customer/order"
           className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden />

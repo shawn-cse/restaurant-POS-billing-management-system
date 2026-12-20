@@ -5,6 +5,7 @@ import { useMemo, useRef, useState } from "react";
 import { selectClass } from "@/components/inventory/production-entry-dialog";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -160,7 +161,7 @@ export function ManufacturingBatchDialog({ branchId, open, onOpenChange }: { bra
                 <div className="flex flex-col gap-1.5"><Label htmlFor="m-qty">Quantity made</Label><Input id="m-qty" className="h-11" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} /></div>
                 <div className="flex flex-col gap-1.5"><Label htmlFor="m-unit">Unit</Label><select id="m-unit" className={`${selectClass} h-11`} value={unit} onChange={(e) => setUnit(e.target.value as IngredientUnit)}>{(out?.units ?? []).map((u) => (<option key={u}>{u}</option>))}</select></div>
               </div>
-              <div className="flex flex-col gap-1.5"><Label htmlFor="m-when">Production date and time</Label><Input id="m-when" className="h-11" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} /></div>
+              <div className="flex flex-col gap-1.5"><Label htmlFor="m-when">Production date and time</Label><DateTimePicker id="m-when" value={when} onValueChange={setWhen} /></div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="flex flex-col gap-1.5"><Label htmlFor="m-made">Made on (optional)</Label><DatePicker id="m-made" className="h-11" value={madeOn} onValueChange={setMadeOn} /></div>
                 <div className="flex flex-col gap-1.5"><Label htmlFor="m-exp">Use by (optional)</Label><DatePicker id="m-exp" className="h-11" value={expiry} onValueChange={setExpiry} /></div>

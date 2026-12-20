@@ -88,7 +88,7 @@ export function PosTablePicker({
 
       <div className="grid flex-1 auto-rows-min grid-cols-3 items-start gap-3 overflow-y-auto pb-2 sm:grid-cols-4 lg:grid-cols-5 lg:gap-4 xl:grid-cols-6 2xl:grid-cols-7">
         {activeFloor?.tables.map((table) => {
-          const clickable = table.status !== "CLEANING" && table.status !== "OUT_OF_SERVICE";
+          const clickable = table.status === "AVAILABLE";
           return (
             <button
               key={table.id}

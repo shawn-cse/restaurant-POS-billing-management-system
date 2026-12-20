@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -185,7 +186,7 @@ export function ProductionEntryDialog({
             <section className="grid grid-cols-2 gap-3" aria-label="Details">
               <div className="col-span-2 flex flex-col gap-1.5 sm:col-span-1">
                 <Label htmlFor="p-when">Date and time</Label>
-                <Input id="p-when" type="datetime-local" value={producedAt} onChange={(e) => setProducedAt(e.target.value)} />
+                <DateTimePicker id="p-when" value={producedAt} onValueChange={setProducedAt} />
               </div>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="p-shift">Shift</Label>

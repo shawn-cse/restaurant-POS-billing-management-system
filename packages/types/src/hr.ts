@@ -72,3 +72,18 @@ export const payrollPaySchema = z.object({
   reference: z.string().trim().max(100).optional(),
 });
 export type PayrollPayDto = z.infer<typeof payrollPaySchema>;
+
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM");
+export const weeklyScheduleSchema = z
+  .object({
+    workDays: z.array(z.coerce.number().int().min(0).max(6)).min(1, "Pick at least one working day"),
+    officeStartTime: hhmm,
+    officeEndTime: hhmm,
+    graceMinutes: z.coerce.number().int().min(0).max(180).default(15),
+    applyToStaff: z.boolean().optional().default(true),
+  })
+  .refine((v) => v.officeEndTime > v.officeStartTime, {
+    message: "Office end time must be after start time",
+    path: ["officeEndTime"],
+  });
+export type WeeklyScheduleDto = z.infer<typeof weeklyScheduleSchema>;

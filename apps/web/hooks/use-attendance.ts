@@ -11,6 +11,11 @@ export interface AttendanceRecord {
   clockInAt: string;
   clockOutAt: string | null;
   note: string | null;
+  punctuality?: "ON_TIME" | "LATE" | "OFF_DAY";
+  lateMinutes?: number;
+  workedMinutes?: number | null;
+  officeStartTime?: string;
+  officeEndTime?: string;
 }
 
 export function useMyShift() {

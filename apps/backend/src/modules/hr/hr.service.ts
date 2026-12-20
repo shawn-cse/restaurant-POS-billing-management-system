@@ -10,6 +10,7 @@ import type {
   PayrollPayDto,
   ShiftDto,
   StaffPayDto,
+  WeeklyScheduleDto,
 } from '@urbanbite/types';
 import { localDate, zonedRange } from '../../common/time';
 import { BranchTimeService } from '../../common/services/branch-time.service';
@@ -112,6 +113,124 @@ export class HrService {
     if (!shift) throw new NotFoundException('Shift not found');
     await this.prisma.shift.delete({ where: { id } });
     return { ok: true };
+  }
+
+  // --- Weekly Office Schedule ---------------------------------------------
+
+  async getWeeklySchedule(branchId: string) {
+    const b = await this.prisma.branch.findUniqueOrThrow({
+      where: { id: branchId },
+      select: {
+        officeDays: true,
+        officeStartTime: true,
+        officeEndTime: true,
+        officeGraceMinutes: true,
+      },
+    });
+    const workDays = b.officeDays
+      .split(',')
+      .map((s) => Number(s.trim()))
+      .filter((n) => Number.isInteger(n) && n >= 0 && n <= 6);
+    return {
+      workDays: workDays.length ? workDays : [6, 0, 1, 2, 3, 4],
+      officeStartTime: b.officeStartTime || '10:00',
+      officeEndTime: b.officeEndTime || '22:00',
+      graceMinutes: b.officeGraceMinutes ?? 15,
+    };
+  }
+
+  async saveWeeklySchedule(branchId: string, dto: WeeklyScheduleDto) {
+    const uniqueDays = [...new Set(dto.workDays)].sort((a, b) => a - b);
+    await this.prisma.branch.update({
+      where: { id: branchId },
+      data: {
+        officeDays: uniqueDays.join(','),
+        officeStartTime: dto.officeStartTime,
+        officeEndTime: dto.officeEndTime,
+        officeGraceMinutes: dto.graceMinutes ?? 15,
+      },
+    });
+
+    let syncedShifts = 0;
+    if (dto.applyToStaff !== false) {
+      const tz = await this.time.tzForBranch(branchId);
+      const staff = await this.prisma.userBranch.findMany({
+        where: { branchId, user: { isActive: true } },
+        select: { userId: true },
+      });
+      const todayStr = localDate(new Date(), tz);
+      const baseRange = zonedRange(todayStr, todayStr, tz);
+      const baseUtc = baseRange.gte;
+
+      // Clear auto-generated office schedule shifts from today onward so updates apply cleanly.
+      await this.prisma.shift.deleteMany({
+        where: {
+          branchId,
+          note: 'Weekly Office Schedule',
+          startsAt: { gte: baseUtc },
+        },
+      });
+
+      const [startH, startM] = dto.officeStartTime.split(':').map(Number);
+      const [endH, endM] = dto.officeEndTime.split(':').map(Number);
+      const offsetMinutes =
+        ((startH * 60 + startM) % 1440) * 60_000;
+      const endOffsetMinutes = ((endH * 60 + endM) % 1440) * 60_000;
+
+      const leaveList = await this.prisma.leaveRequest.findMany({
+        where: { branchId, status: 'APPROVED' },
+        select: { userId: true, startDate: true, endDate: true },
+      });
+
+      for (let d = 0; d < 7; d++) {
+        const dayMidnight = new Date(baseUtc.getTime() + d * 86_400_000);
+        const dayYmd = localDate(
+          new Date(dayMidnight.getTime() + 12 * 3_600_000),
+          tz,
+        );
+        const weekday = new Date(`${dayYmd}T12:00:00Z`).getUTCDay();
+        if (!uniqueDays.includes(weekday)) continue;
+
+        const startsAt = new Date(dayMidnight.getTime() + offsetMinutes);
+        const endsAt = new Date(dayMidnight.getTime() + endOffsetMinutes);
+        const dayCheck = dayStart(dayYmd);
+
+        for (const member of staff) {
+          const onLeave = leaveList.some(
+            (lv) =>
+              lv.userId === member.userId &&
+              lv.startDate <= dayCheck &&
+              lv.endDate >= dayCheck,
+          );
+          if (onLeave) continue;
+
+          const clash = await this.prisma.shift.findFirst({
+            where: {
+              userId: member.userId,
+              startsAt: { lt: endsAt },
+              endsAt: { gt: startsAt },
+            },
+          });
+          if (clash) continue;
+
+          await this.prisma.shift.create({
+            data: {
+              branchId,
+              userId: member.userId,
+              startsAt,
+              endsAt,
+              note: 'Weekly Office Schedule',
+            },
+          });
+          syncedShifts++;
+        }
+      }
+    }
+
+    return {
+      ...(await this.getWeeklySchedule(branchId)),
+      syncedShifts,
+    };
   }
 
   // --- Leave ---------------------------------------------------------------

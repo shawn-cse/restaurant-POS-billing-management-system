@@ -210,8 +210,10 @@ export class DisplayService {
         order: {
           branchId: branch.id,
           heldForPayment: false,
-          status: { in: ['OPEN', 'BILLED', 'PAID'] },
-          createdAt: { gte: recentCutoff },
+          OR: [
+            { status: { in: ['OPEN', 'BILLED'] } },
+            { status: 'PAID', createdAt: { gte: recentCutoff } },
+          ],
         },
         status: { in: ['NEW', 'ACCEPTED', 'PREPARING', 'READY'] },
       },

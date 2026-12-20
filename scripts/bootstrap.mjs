@@ -157,6 +157,10 @@ if (needsPrismaDeploy) {
     cwd: root,
     stdio: 'inherit',
   });
+  execSync('pnpm --filter @urbanbite/backend exec prisma db push --skip-generate', {
+    cwd: root,
+    stdio: 'inherit',
+  });
 }
 
 let hasUsers = true;
