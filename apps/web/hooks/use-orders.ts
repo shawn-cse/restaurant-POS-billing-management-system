@@ -123,6 +123,7 @@ export interface OpenOrder {
   totalAmount: string;
   status: string;
   customer: Customer | null;
+  kots?: { id: string; status: KotStatusDto }[];
 }
 
 export type OrderChannel = "STAFF" | "ONLINE";
@@ -218,6 +219,7 @@ export interface ManagedOrder {
   table: { id: string; name: string | null; number: number } | null;
   customer: Customer | null;
   items: { id: string; nameSnapshot: string; quantity: number }[];
+  kots?: { id: string; status: KotStatusDto }[];
 }
 
 export type OrderTab = "pending" | "active" | "history";
@@ -283,6 +285,14 @@ export function useOpenOrdersForTable(branchId: string | null, tableId: string |
     // A table's bills change from other terminals; never trust a cached list.
     staleTime: 0,
     refetchOnMount: "always",
+  });
+}
+
+export function useMarkOrderServed(branchId: string | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (orderId: string) => api.patch(`/orders/${orderId}/serve?branchId=${branchId}`, {}),
+    onSettled: () => invalidateBillViews(queryClient, branchId),
   });
 }
 

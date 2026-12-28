@@ -22,11 +22,10 @@ import { installAudioUnlock } from "@/lib/audio-unlock";
 import { resolveStation } from "@/lib/kds-station";
 import { cn } from "@/lib/utils";
 
-const COLUMNS: { status: KotStatusDto; label: string }[] = [
-  { status: "NEW", label: "New" },
-  { status: "ACCEPTED", label: "Accepted" },
-  { status: "PREPARING", label: "Preparing" },
-  { status: "READY", label: "Ready" },
+const COLUMNS: { key: string; statuses: KotStatusDto[]; label: string }[] = [
+  { key: "NEW", statuses: ["NEW", "ACCEPTED"], label: "New Orders" },
+  { key: "PREPARING", statuses: ["PREPARING"], label: "Preparing" },
+  { key: "READY", statuses: ["READY"], label: "Ready for Waiter" },
 ];
 
 export default function KdsPage() {
@@ -52,7 +51,8 @@ export default function KdsPage() {
   const refused = useSyncExternalStore(outbox.subscribe, () => outbox.refused().join("\n"), () => "");
   // Fetching failed but an earlier copy is on screen: say how old it is.
   const showingSaved = tickets.isError && !!tickets.data;
-  const byStatus = (status: KotStatusDto): KotTicket[] => shown.filter((t) => t.status === status);
+  const byStatuses = (statuses: KotStatusDto[]): KotTicket[] =>
+    shown.filter((t) => statuses.includes(t.status));
   const pendingOrders = incoming.data ?? [];
 
   return (
@@ -159,13 +159,15 @@ export default function KdsPage() {
           retrying={tickets.isFetching}
         />
       ) : (
-        <div className="flex min-h-0 flex-1 snap-x snap-mandatory gap-3 overflow-x-auto sm:grid sm:snap-none sm:grid-cols-2 sm:gap-4 sm:overflow-hidden xl:grid-cols-4">
-          {COLUMNS.map((col) => (
-            <div key={col.status} className="flex min-h-0 w-[85%] shrink-0 snap-center flex-col gap-3 overflow-hidden rounded-2xl bg-secondary/40 p-3 sm:w-auto sm:shrink">
+        <div className="flex min-h-0 flex-1 snap-x snap-mandatory gap-3 overflow-x-auto sm:grid sm:snap-none sm:grid-cols-3 sm:gap-4 sm:overflow-hidden">
+          {COLUMNS.map((col) => {
+            const list = byStatuses(col.statuses);
+            return (
+            <div key={col.key} className="flex min-h-0 w-[85%] shrink-0 snap-center flex-col gap-3 overflow-hidden rounded-2xl bg-secondary/40 p-3 sm:w-auto sm:shrink">
               <div className="flex items-center justify-between px-1">
                 <h2 className="text-sm font-semibold text-foreground">{col.label}</h2>
                 <span className="text-xs font-medium text-muted-foreground">
-                  {byStatus(col.status).length}
+                  {list.length}
                 </span>
               </div>
               <div className="flex flex-1 flex-col gap-3 overflow-y-auto pb-2">
@@ -173,15 +175,16 @@ export default function KdsPage() {
                   Array.from({ length: 2 }).map((_, i) => (
                     <Skeleton key={i} className="h-32 rounded-2xl" />
                   ))}
-                {byStatus(col.status).map((ticket) => (
+                {list.map((ticket) => (
                   <TicketCard key={ticket.id} ticket={ticket} branchId={branchId} />
                 ))}
-                {canFetch && !tickets.isLoading && byStatus(col.status).length === 0 && (
+                {canFetch && !tickets.isLoading && list.length === 0 && (
                   <p className="py-6 text-center text-xs text-muted-foreground">No tickets</p>
                 )}
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

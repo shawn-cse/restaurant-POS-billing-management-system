@@ -801,6 +801,17 @@ export class OrdersController {
   }
 
   @Auth('orders.edit')
+  @Patch(':id/serve')
+  async markServed(
+    @CurrentUser() user: SessionUser,
+    @Query('branchId') branchId: string,
+    @Param('id') id: string,
+  ) {
+    await this.branchAccess.assertAccess(user.restaurantId, branchId);
+    return this.ordersService.markOrderServed(branchId, id, user.id);
+  }
+
+  @Auth('orders.edit')
   @Post(':id/merge')
   @UsePipes(new ZodValidationPipe(mergeOrdersSchema))
   async merge(

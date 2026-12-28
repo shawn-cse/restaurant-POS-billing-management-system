@@ -61,14 +61,13 @@ interface DisplayBoard {
 }
 
 function remainingPrepLabel(o: DisplayBoardOrder, nowMs: number): string | null {
-  if (o.estimatedReadyAt) {
-    const mins = Math.max(1, Math.ceil((new Date(o.estimatedReadyAt).getTime() - nowMs) / 60_000));
-    return `~${mins} min`;
-  }
-  if (o.prepMinutes && o.prepMinutes > 0) {
-    return `${o.prepMinutes} min`;
-  }
-  return null;
+  if (!o.estimatedReadyAt) return null;
+  const diffMs = new Date(o.estimatedReadyAt).getTime() - nowMs;
+  if (diffMs <= 0) return "00:00";
+  const totalSecs = Math.ceil(diffMs / 1000);
+  const mins = Math.floor(totalSecs / 60);
+  const secs = totalSecs % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
 function useDisplayBoard(enabled: boolean) {
@@ -112,7 +111,7 @@ function Welcome({
 }) {
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => {
-    const id = setInterval(() => setNowMs(Date.now()), 15_000);
+    const id = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(id);
   }, []);
   const origin = useSyncExternalStore(

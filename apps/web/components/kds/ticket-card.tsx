@@ -20,10 +20,9 @@ import {
 import { cn } from "@/lib/utils";
 
 const STATUS_LABEL: Record<string, string> = {
-  NEW: "Accept & Start",
-  ACCEPTED: "Start preparing",
-  PREPARING: "Mark ready",
-  READY: "Mark served",
+  NEW: "Start Preparing",
+  ACCEPTED: "Start Preparing",
+  PREPARING: "Mark Ready",
 };
 
 // A ticket this young is new enough to draw the eye (and it stops on its own).
@@ -60,8 +59,21 @@ export function TicketCard({ ticket, branchId }: { ticket: KotTicket; branchId: 
   const isLate = elapsed >= 15;
   const isFresh = ticket.status === "NEW" && elapsed < FRESH_MINUTES;
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const [customMins, setCustomMins] = useState(() => String(ticket.prepMinutes ?? 15));
+  const [customMins, setCustomMins] = useState(() => (ticket.prepMinutes ? String(ticket.prepMinutes) : ""));
+  const [tickNow, setTickNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!ticket.estimatedReadyAt) return;
+    const id = setInterval(() => setTickNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [ticket.estimatedReadyAt]);
   const callBuzzer = useCallBuzzer(branchId);
+  const remainingLabel = (() => {
+    if (!ticket.estimatedReadyAt) return null;
+    const diff = new Date(ticket.estimatedReadyAt).getTime() - tickNow;
+    if (diff <= 0) return "00:00";
+    const s = Math.ceil(diff / 1000);
+    return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+  })();
 
   return (
     <Card
@@ -178,7 +190,11 @@ export function TicketCard({ ticket, branchId }: { ticket: KotTicket; branchId: 
             Call buzzer
           </Button>
         )}
-        {nextStatus && (
+        {ticket.status === "READY" ? (
+          <div className="rounded-lg border border-success/40 bg-success/10 px-3 py-2 text-center text-xs font-semibold text-success">
+            Ready — Waiter notified to mark served
+          </div>
+        ) : nextStatus ? (
           <Button
             className="h-12 w-full text-base"
             disabled={updateStatus.isPending}
@@ -201,19 +217,21 @@ export function TicketCard({ ticket, branchId }: { ticket: KotTicket; branchId: 
           >
             {updateStatus.isPending ? "Updating…" : STATUS_LABEL[ticket.status]}
           </Button>
-        )}
+        ) : null}
         {(ticket.status === "NEW" || ticket.status === "ACCEPTED" || ticket.status === "PREPARING") && (
           <div className="flex flex-col gap-1.5 rounded-lg border border-border bg-secondary/40 p-2.5 text-xs">
             <div className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-1 font-medium text-foreground">
                 <Timer className="h-3.5 w-3.5 text-primary" />
-                Prep Timer (shown on Display)
+                Prep Timer (optional)
               </span>
-              {ticket.prepMinutes ? (
+              {remainingLabel ? (
                 <span className="rounded bg-primary/15 px-1.5 py-0.5 font-semibold tabular-nums text-primary">
-                  {ticket.prepMinutes}m
+                  {remainingLabel}
                 </span>
-              ) : null}
+              ) : (
+                <span className="text-[11px] text-muted-foreground">Not set</span>
+              )}
             </div>
             <div className="flex flex-wrap items-center gap-1">
               {[10, 15, 20, 30].map((m) => (
@@ -246,6 +264,7 @@ export function TicketCard({ ticket, branchId }: { ticket: KotTicket; branchId: 
                 type="number"
                 min="1"
                 max="180"
+                placeholder="Min"
                 aria-label="Custom prep minutes"
                 value={customMins}
                 onChange={(e) => setCustomMins(e.target.value)}
@@ -255,22 +274,41 @@ export function TicketCard({ ticket, branchId }: { ticket: KotTicket; branchId: 
                 type="button"
                 size="xs"
                 variant="outline"
-                disabled={setPrepTimer.isPending}
+                disabled={setPrepTimer.isPending || !customMins.trim()}
                 onClick={() => {
                   const val = Math.max(1, Math.min(180, Math.round(Number(customMins) || 15)));
                   setCustomMins(String(val));
                   setPrepTimer.mutate(
                     { id: ticket.id, prepMinutes: val },
                     {
-                      onSuccess: () => toast.success(`Prep timer set to ${val} min`),
+                      onSuccess: () => toast.success(`Prep timer saved (${val}m)`),
                       onError: (err) =>
                         toast.error(err instanceof ApiError ? err.message : "Could not update timer"),
                     },
                   );
                 }}
               >
-                Set
+                Save
               </Button>
+              {ticket.estimatedReadyAt && (
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="ghost"
+                  disabled={setPrepTimer.isPending}
+                  onClick={() => {
+                    setCustomMins("");
+                    setPrepTimer.mutate(
+                      { id: ticket.id, prepMinutes: 0 },
+                      {
+                        onSuccess: () => toast.success("Prep timer cleared"),
+                      },
+                    );
+                  }}
+                >
+                  Clear
+                </Button>
+              )}
             </div>
           </div>
         )}

@@ -21,10 +21,10 @@ const STATUS_STYLES: Record<TableStatusDto, string> = {
 
 const STATUS_LABEL: Record<TableStatusDto, string> = {
   AVAILABLE: "Available",
-  OCCUPIED: "Occupied — tap to add items or bill",
+  OCCUPIED: "Occupied",
   RESERVED: "Reserved",
   CLEANING: "Cleaning",
-  OUT_OF_SERVICE: "Out of service",
+  OUT_OF_SERVICE: "Cleaning",
 };
 
 // A click-to-order table grid, purpose-built for POS: pick a table, land
@@ -110,7 +110,7 @@ export function PosTablePicker({
                 {table.capacity}
               </span>
               <span className="hidden rounded-full bg-background/60 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide lg:inline">
-                {table.status === "OUT_OF_SERVICE" ? "Out of service" : table.status.toLowerCase()}
+                {table.status === "OUT_OF_SERVICE" ? "Cleaning" : table.status.toLowerCase()}
               </span>
               {(table.status === "OCCUPIED" || table.status === "RESERVED") && (
                 <ElapsedTimer since={table.statusSince} className="flex items-center gap-1 text-[10px] opacity-70" />

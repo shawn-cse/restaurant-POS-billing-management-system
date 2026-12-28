@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, MonitorSmartphone, Receipt, ShoppingCart } from "lucide-react";
+import { Check, ChevronLeft, MonitorSmartphone, Receipt, ShoppingCart } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { StatusNote, useNoteToast } from "@/components/ui/status-note";
@@ -20,6 +20,7 @@ import type { MenuItem } from "@/hooks/use-menu";
 import {
   useAddOrderItems,
   useCreateOrder,
+  useMarkOrderServed,
   useOpenOrders,
   useOpenOrdersForTable,
   useOrder,
@@ -90,6 +91,10 @@ function PosPageInner() {
         : activeCustomer;
   const openOrdersQuery = useOpenOrders(branchId);
   const openCustomerBills = openOrdersQuery.data ?? [];
+  const readyBills = openCustomerBills.filter(
+    (b) => (b.kots?.length ?? 0) > 0 && b.kots!.every((k) => k.status === "READY"),
+  );
+  const markServed = useMarkOrderServed(branchId);
   // Phones show the menu full-screen and the cart/checkout as an overlay; from
   // lg up both sit side by side and this flag is ignored.
   const [cartOpen, setCartOpen] = useState(false);
@@ -288,10 +293,41 @@ function PosPageInner() {
 
       <BranchNotice />
 
+      {!currentActiveOrder && readyBills.length > 0 && (
+        <div className="flex items-center gap-2 overflow-x-auto rounded-lg border border-success/40 bg-success/10 px-3 py-2">
+          <span className="flex shrink-0 items-center gap-1.5 text-xs font-semibold text-success">
+            <Check className="h-3.5 w-3.5" /> Ready to Serve ({readyBills.length}):
+          </span>
+          {readyBills.map((bill) => {
+            const matchedTable = bill.tableId ? tables.find((t) => t.id === bill.tableId) : undefined;
+            const label = matchedTable ? `T-${matchedTable.number}` : "Takeaway";
+            return (
+              <button
+                key={bill.id}
+                type="button"
+                disabled={markServed.isPending}
+                onClick={() =>
+                  markServed.mutate(bill.id, {
+                    onSuccess: () => toast.success(`Order #${bill.orderNumber} marked as Served`),
+                  })
+                }
+                className="flex shrink-0 items-center gap-1.5 rounded-md border border-success/40 bg-background px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-success/15"
+              >
+                <span className="font-semibold">#{bill.orderNumber}</span>
+                <span className="text-muted-foreground">{label}</span>
+                <span className="rounded bg-success px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                  Mark Served
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {!currentActiveOrder && openCustomerBills.length > 0 && (
         <div className="flex items-center gap-2 overflow-x-auto rounded-lg border border-border bg-card/70 px-3 py-2">
           <span className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-muted-foreground">
-            <Receipt className="h-3.5 w-3.5 text-primary" /> Open bills ({openCustomerBills.length}):
+            <Receipt className="h-3.5 w-3.5 text-primary" /> Open unpaid bills ({openCustomerBills.length}):
           </span>
           {openCustomerBills.slice(0, 8).map((bill) => {
             const matchedTable = bill.tableId ? tables.find((t) => t.id === bill.tableId) : undefined;

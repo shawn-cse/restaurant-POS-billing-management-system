@@ -29,11 +29,10 @@ describe('kitchen ticket state machine', () => {
       expect(canTransitionKot(path[path.length - 1], next)).toBe(true);
       path.push(next);
     }
-    expect(path).toEqual(['NEW', 'ACCEPTED', 'PREPARING', 'READY', 'SERVED']);
+    expect(path).toEqual(['NEW', 'PREPARING', 'READY', 'SERVED']);
   });
 
   it('never skips a step or goes backwards', () => {
-    expect(canTransitionKot('NEW', 'PREPARING')).toBe(false);
     expect(canTransitionKot('NEW', 'READY')).toBe(false);
     expect(canTransitionKot('ACCEPTED', 'READY')).toBe(false);
     expect(canTransitionKot('PREPARING', 'ACCEPTED')).toBe(false);

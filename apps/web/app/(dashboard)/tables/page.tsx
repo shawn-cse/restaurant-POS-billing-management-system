@@ -202,7 +202,7 @@ export default function TablesPage() {
               <Legend color="bg-success" label="Available" />
               <Legend color="bg-primary" label="Occupied" />
               <Legend color="bg-warning" label="Reserved" />
-              <Legend color="bg-muted-foreground" label="Cleaning / out of service" />
+              <Legend color="bg-muted-foreground" label="Cleaning" />
             </div>
           </div>
 

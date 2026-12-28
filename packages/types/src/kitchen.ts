@@ -6,6 +6,6 @@ export const setPrioritySchema = z.object({
 export type SetPriorityDto = z.infer<typeof setPrioritySchema>;
 
 export const kotPrepTimerSchema = z.object({
-  prepMinutes: z.coerce.number().int().min(1).max(180),
+  prepMinutes: z.coerce.number().int().min(0).max(180),
 });
 export type KotPrepTimerDto = z.infer<typeof kotPrepTimerSchema>;

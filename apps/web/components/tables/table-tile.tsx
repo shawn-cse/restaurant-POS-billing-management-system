@@ -1,7 +1,7 @@
 "use client";
 
 import type { TableStatusDto } from "@urbanbite/types";
-import { ClipboardList, Merge, Plus, QrCode, Users } from "lucide-react";
+import { CheckCircle2, ClipboardList, Plus, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
@@ -15,16 +15,21 @@ import { useUpdateTableStatus, type RestaurantTable } from "@/hooks/use-tables";
 import { cn } from "@/lib/utils";
 import { BillTableDialog } from "./bill-table-dialog";
 import { ElapsedTimer } from "./elapsed-timer";
-import { MergeTableDialog } from "./merge-table-dialog";
-import { TableQrDialog } from "./table-qr-dialog";
 import { TableShapeIcon } from "./table-shape-icon";
+
+const ALLOWED_STATUSES: ("AVAILABLE" | "OCCUPIED" | "RESERVED" | "CLEANING")[] = [
+  "AVAILABLE",
+  "OCCUPIED",
+  "RESERVED",
+  "CLEANING",
+];
 
 const STATUS_STYLES: Record<TableStatusDto, string> = {
   AVAILABLE: "bg-success/10 border-success/30 text-success",
   OCCUPIED: "bg-primary/10 border-primary/30 text-primary",
   RESERVED: "bg-warning/10 border-warning/30 text-warning",
   CLEANING: "bg-muted border-border text-muted-foreground",
-  OUT_OF_SERVICE: "bg-muted border-border text-muted-foreground opacity-60",
+  OUT_OF_SERVICE: "bg-muted border-border text-muted-foreground",
 };
 
 const STATUS_LABEL: Record<TableStatusDto, string> = {
@@ -32,24 +37,21 @@ const STATUS_LABEL: Record<TableStatusDto, string> = {
   OCCUPIED: "Occupied",
   RESERVED: "Reserved",
   CLEANING: "Cleaning",
-  OUT_OF_SERVICE: "Out of service",
+  OUT_OF_SERVICE: "Cleaning",
 };
 
 export function TableTile({
   table,
-  allTables,
   branchId,
   style,
 }: {
   table: RestaurantTable;
-  allTables: RestaurantTable[];
+  allTables?: RestaurantTable[];
   branchId: string | null;
   style?: React.CSSProperties;
 }) {
   const router = useRouter();
   const updateStatus = useUpdateTableStatus(branchId);
-  const [qrOpen, setQrOpen] = useState(false);
-  const [mergeOpen, setMergeOpen] = useState(false);
   const [billOpen, setBillOpen] = useState(false);
 
   return (
@@ -76,7 +78,7 @@ export function TableTile({
           <div className="px-2 py-1.5 text-xs font-medium text-muted-foreground">
             {STATUS_LABEL[table.status]} · {table.capacity} guests
           </div>
-          {(Object.keys(STATUS_LABEL) as TableStatusDto[]).map((status) => (
+          {ALLOWED_STATUSES.map((status) => (
             <DropdownMenuItem
               key={status}
               disabled={status === table.status}
@@ -86,17 +88,11 @@ export function TableTile({
             </DropdownMenuItem>
           ))}
           <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={() => setQrOpen(true)}>
-            <QrCode className="h-4 w-4" />
-            View QR code
-          </DropdownMenuItem>
           {table.status !== "AVAILABLE" && (
-            <>
-              <DropdownMenuItem onClick={() => updateStatus.mutate({ id: table.id, status: "AVAILABLE" })}>
-                Mark Available
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-            </>
+            <DropdownMenuItem onClick={() => updateStatus.mutate({ id: table.id, status: "AVAILABLE" })}>
+              <CheckCircle2 className="h-4 w-4 text-success" />
+              Mark Available
+            </DropdownMenuItem>
           )}
           {table.status === "AVAILABLE" && (
             <DropdownMenuItem onClick={() => router.push(`/pos?tableId=${table.id}`)}>
@@ -105,32 +101,14 @@ export function TableTile({
             </DropdownMenuItem>
           )}
           {table.status === "OCCUPIED" && (
-            <>
-              <DropdownMenuItem onClick={() => router.push(`/pos?tableId=${table.id}`)}>
-                <Plus className="h-4 w-4" />
-                Add another round
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setBillOpen(true)}>
-                <ClipboardList className="h-4 w-4" />
-                Bill this table
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setMergeOpen(true)}>
-                <Merge className="h-4 w-4" />
-                Merge another table&apos;s bill here
-              </DropdownMenuItem>
-            </>
+            <DropdownMenuItem onClick={() => setBillOpen(true)}>
+              <ClipboardList className="h-4 w-4" />
+              View / Pay Bill
+            </DropdownMenuItem>
           )}
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <TableQrDialog table={table} branchId={branchId} open={qrOpen} onOpenChange={setQrOpen} />
-      <MergeTableDialog
-        branchId={branchId}
-        table={table}
-        allTables={allTables}
-        open={mergeOpen}
-        onOpenChange={setMergeOpen}
-      />
       <BillTableDialog branchId={branchId} table={table} open={billOpen} onOpenChange={setBillOpen} />
     </>
   );

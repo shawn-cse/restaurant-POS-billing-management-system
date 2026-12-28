@@ -8,7 +8,7 @@
 import type { KotStatusDto } from "./orders";
 
 export const KOT_TRANSITIONS: Record<KotStatusDto, readonly KotStatusDto[]> = {
-  NEW: ["ACCEPTED", "REJECTED", "CANCELLED"],
+  NEW: ["PREPARING", "ACCEPTED", "REJECTED", "CANCELLED"],
   ACCEPTED: ["PREPARING", "REJECTED", "CANCELLED"],
   // Declining food that is already on the stove is allowed but gated: see
   // KOT_STARTED_STATUSES and the confirmStarted flag.
@@ -34,7 +34,7 @@ export function canTransitionKot(from: KotStatusDto, to: KotStatusDto): boolean 
 
 /** The next normal step on the board, if there is one. */
 export const KOT_NEXT_STATUS: Partial<Record<KotStatusDto, KotStatusDto>> = {
-  NEW: "ACCEPTED",
+  NEW: "PREPARING",
   ACCEPTED: "PREPARING",
   PREPARING: "READY",
   READY: "SERVED",

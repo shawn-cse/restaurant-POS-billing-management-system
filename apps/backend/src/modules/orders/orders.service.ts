@@ -79,7 +79,12 @@ export class OrdersService {
   async listOpen(branchId: string, tableId?: string) {
     return this.prisma.order.findMany({
       where: { branchId, status: 'OPEN', ...(tableId ? { tableId } : {}) },
-      include: { table: true, items: true, customer: true },
+      include: {
+        table: true,
+        items: true,
+        customer: true,
+        kots: { select: { id: true, status: true } },
+      },
       orderBy: { createdAt: 'desc' },
     });
   }
@@ -729,7 +734,12 @@ export class OrdersService {
         ...(filters.channel ? { channel: filters.channel } : {}),
         ...(filters.type ? { type: filters.type as never } : {}),
       },
-      include: { table: true, customer: true, items: true },
+      include: {
+        table: true,
+        customer: true,
+        items: true,
+        kots: { select: { id: true, status: true } },
+      },
       orderBy: { createdAt: 'desc' },
       take: 200,
     });
@@ -2902,12 +2912,55 @@ export class OrdersService {
     });
     if (!kot) throw new NotFoundException('KOT not found');
 
-    const estimatedReadyAt = new Date(Date.now() + prepMinutes * 60_000);
+    const cleared = prepMinutes <= 0;
     const updated = await this.prisma.kot.update({
       where: { id: kotId },
-      data: { prepMinutes, estimatedReadyAt },
+      data: cleared
+        ? { prepMinutes: null, estimatedReadyAt: null }
+        : {
+            prepMinutes,
+            estimatedReadyAt: new Date(Date.now() + prepMinutes * 60_000),
+          },
     });
     this.realtime.emitToBranch(branchId, 'kot.updated', updated);
     return updated;
+  }
+
+  async markOrderServed(branchId: string, orderId: string, userId: string) {
+    const order = await this.prisma.order.findFirst({
+      where: { id: orderId, branchId },
+      include: { kots: true },
+    });
+    if (!order) throw new NotFoundException('Order not found');
+    const now = new Date();
+    const activeKots = order.kots.filter((k) =>
+      ['NEW', 'ACCEPTED', 'PREPARING', 'READY'].includes(k.status),
+    );
+    await this.prisma.$transaction(async (tx) => {
+      for (const k of activeKots) {
+        await tx.kot.update({
+          where: { id: k.id },
+          data: { status: 'SERVED', servedAt: now, readyAt: k.readyAt ?? now },
+        });
+        await tx.kotItem.updateMany({
+          where: { kotId: k.id },
+          data: { status: 'SERVED' },
+        });
+      }
+      await tx.orderItem.updateMany({
+        where: { orderId, status: { not: 'SERVED' } },
+        data: { status: 'SERVED' },
+      });
+    });
+    this.realtime.emitToBranch(branchId, 'kot.updated', { orderId });
+    this.realtime.emitToBranch(branchId, 'order.updated', { id: orderId });
+    await this.audit.record({
+      userId,
+      action: 'order.served',
+      entity: 'Order',
+      entityId: orderId,
+      metadata: { orderNumber: order.orderNumber },
+    });
+    return this.getOrder(branchId, orderId);
   }
 }

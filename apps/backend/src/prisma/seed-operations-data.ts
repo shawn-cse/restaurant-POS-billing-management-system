@@ -226,14 +226,15 @@ export async function seedOperationsData(prisma: PrismaClient, ctx: SeedOpsConte
   const tablesForSeed = await prisma.table.findMany({
     where: { floor: { branchId }, hidden: false },
     orderBy: { number: 'asc' },
-    take: 6,
+    take: 8,
   });
+  const table7 = tablesForSeed.find((t) => String(t.number) === '7');
+  const table8 = tablesForSeed.find((t) => String(t.number) === '8');
 
   const itemMap = new Map(CURATED_MENU_ITEMS.map((i) => [i.id, i]));
 
-  // Active Preparing Order (#UB4K82) + Ready Order (#UB7M39) so KDS & Customer Display work immediately
+  // Active Preparing Order (#UB4K82) on Table 8 (last table occupied) without preset timer until Kitchen sets it
   if (!(await prisma.order.findUnique({ where: { id: 'seed-active-preparing-1' } }))) {
-    const estReady = new Date(Date.now() + 12 * 60_000);
     const ord = await prisma.order.create({
       data: {
         id: 'seed-active-preparing-1',
@@ -244,7 +245,7 @@ export async function seedOperationsData(prisma: PrismaClient, ctx: SeedOpsConte
         channel: 'STAFF',
         acceptance: 'ACCEPTED',
         acceptedAt: new Date(Date.now() - 4 * 60_000),
-        tableId: tablesForSeed[0]?.id ?? null,
+        tableId: table8?.id ?? null,
         customerId: customerIds[0] ?? null,
         guestName: 'Sean',
         createdById: waiterId,
@@ -276,9 +277,9 @@ export async function seedOperationsData(prisma: PrismaClient, ctx: SeedOpsConte
       },
       include: { items: true },
     });
-    if (tablesForSeed[0] && tablesForSeed[0].status === 'AVAILABLE') {
+    if (table8 && table8.status === 'AVAILABLE') {
       await prisma.table.update({
-        where: { id: tablesForSeed[0].id },
+        where: { id: table8.id },
         data: { status: 'OCCUPIED', statusSince: new Date() },
       });
     }
@@ -289,8 +290,6 @@ export async function seedOperationsData(prisma: PrismaClient, ctx: SeedOpsConte
         ticketNumber: 'UB4K82-1',
         status: 'PREPARING',
         acceptedAt: new Date(Date.now() - 4 * 60_000),
-        prepMinutes: 15,
-        estimatedReadyAt: estReady,
         items: {
           create: ord.items.map((it) => ({ orderItemId: it.id, status: 'PREPARING' })),
         },
@@ -529,9 +528,8 @@ export async function seedOperationsData(prisma: PrismaClient, ctx: SeedOpsConte
     });
   }
 
-  // 5b. Sample Reservations (Table 5 Reserved for upcoming family dinner)
+  // 5b. Sample Reservations (Table 7 Reserved; Table 8 Occupied -> 6/8 free)
   if ((await prisma.reservation.count({ where: { branchId } })) === 0) {
-    const t5 = tablesForSeed.find((t) => String(t.number) === '5');
     const tonight = new Date();
     tonight.setHours(19, 30, 0, 0);
     if (tonight.getTime() < Date.now()) tonight.setDate(tonight.getDate() + 1);
@@ -545,15 +543,15 @@ export async function seedOperationsData(prisma: PrismaClient, ctx: SeedOpsConte
         guestCount: 4,
         reservedAt: tonight,
         durationMinutes: 90,
-        tableId: t5?.id ?? null,
+        tableId: table7?.id ?? null,
         status: 'RESERVED',
         channel: 'STAFF',
         specialRequests: 'Window side table for family dinner',
       },
     });
-    if (t5 && t5.status === 'AVAILABLE') {
+    if (table7 && table7.status === 'AVAILABLE') {
       await prisma.table.update({
-        where: { id: t5.id },
+        where: { id: table7.id },
         data: { status: 'RESERVED', statusSince: new Date() },
       });
     }

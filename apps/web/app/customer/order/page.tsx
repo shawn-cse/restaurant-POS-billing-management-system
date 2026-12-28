@@ -490,8 +490,8 @@ export default function CustomerSelfOrderPage() {
                     <Button size="sm" onClick={() => void startOnlinePayment(o.id)}>
                       <CreditCard className="mr-1.5 h-4 w-4" />
                       {o.lastPayment === "FAILED" || o.lastPayment === "EXPIRED"
-                        ? "Retry SSLCommerz Payment"
-                        : "Pay Now with SSLCommerz"}
+                        ? "Retry Online Payment"
+                        : "Pay Online Now"}
                     </Button>
                     <Button
                       size="sm"

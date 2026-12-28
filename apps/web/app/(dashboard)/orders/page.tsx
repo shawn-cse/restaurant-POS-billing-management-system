@@ -16,6 +16,7 @@ import { useBranch } from "@/hooks/use-branch";
 import {
   useAcceptOrder,
   useManagedOrders,
+  useMarkOrderServed,
   useRejectOrder,
   useReleaseOrder,
   type ManagedOrder,
@@ -76,6 +77,8 @@ function OrdersView() {
     hasPermission(me?.user, "orders.delete") &&
     ["OWNER", "ADMINISTRATOR"].includes(me?.user.roleName ?? "");
   const canAccept = hasPermission(me?.user, "orders.accept");
+  const canServe = hasPermission(me?.user, "orders.edit");
+  const markServed = useMarkOrderServed(branchId);
   const selectable = canDelete && tab === "history";
   const finished = (orders ?? []).filter((o) => o.status === "PAID" || o.status === "CANCELLED");
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -231,6 +234,9 @@ function OrdersView() {
                 {orders.map((o: ManagedOrder) => {
                   const canTick = selectable && (o.status === "PAID" || o.status === "CANCELLED");
                   const isPaid = o.status === "PAID";
+                  const kots = o.kots ?? [];
+                  const isReadyToServe = kots.length > 0 && kots.every((k) => k.status === "READY");
+                  const isServed = kots.length > 0 && kots.every((k) => k.status === "SERVED");
                   const itemCount = o.items.reduce((s, i) => s + i.quantity, 0);
                   const who = o.customer?.name ?? o.guestName ?? "Walk-in";
                   const phone = o.customer?.phone;
@@ -287,19 +293,39 @@ function OrdersView() {
                       <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">
                         {o.acceptance === "PENDING"
                           ? "Awaiting Accept"
-                          : o.status === "OPEN"
-                            ? "In Kitchen"
-                            : o.status === "BILLED"
-                              ? "Billed"
-                              : o.status === "PAID"
-                                ? "Completed"
-                                : "Cancelled"}
+                          : isReadyToServe
+                            ? <Badge className="bg-success/15 text-success text-[10px]">Ready to Serve</Badge>
+                            : isServed && !isPaid
+                              ? "Served (Unpaid)"
+                              : o.status === "OPEN"
+                                ? "In Kitchen"
+                                : o.status === "BILLED"
+                                  ? "Billed"
+                                  : o.status === "PAID"
+                                    ? "Completed"
+                                    : "Cancelled"}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2 tabular-nums text-muted-foreground">
                         {fmtDateTime(o.createdAt)}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2 text-right" onClick={(e) => e.stopPropagation()}>
                         <div className="inline-flex items-center justify-end gap-1">
+                          {canServe && isReadyToServe && o.status !== "CANCELLED" && (
+                            <Button
+                              type="button"
+                              size="xs"
+                              className="bg-success text-white hover:bg-success/90"
+                              disabled={markServed.isPending}
+                              onClick={() =>
+                                markServed.mutate(o.id, {
+                                  onSuccess: () => toast.success(`Order #${o.orderNumber} marked as Served`),
+                                })
+                              }
+                            >
+                              <Check className="mr-1 h-3 w-3" />
+                              Mark Served
+                            </Button>
+                          )}
                           {canAccept && o.acceptance === "PENDING" && (
                             <>
                               <Button
