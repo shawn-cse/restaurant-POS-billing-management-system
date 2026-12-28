@@ -19,7 +19,7 @@
     "nextjs"
   ],
   "scripts": {
-    "postinstall": "pnpm --filter @urbanbite/types build && pnpm --filter @urbanbite/backend prisma:generate",
+    "postinstall": "node scripts/postinstall.mjs",
     "dev": "node scripts/bootstrap.mjs && turbo run dev",
     "build": "turbo run build",
     "lint": "turbo run lint",
@@ -27,7 +27,7 @@
     "test": "turbo run test"
   },
   "devDependencies": {
-    "turbo": "^2.11.13",
+    "turbo": "^2.11.17",
     "typescript": "^6.0.0"
   },
   "packageManager": "pnpm@12.23.0",

@@ -491,6 +491,31 @@ try {
         $state = Read-RunnerState
     }
 
+    # 3b. Auto-update turbo when online if a newer 2.x release is published
+    if ($isOnline -and -not $SkipInstall -and (Test-CommandExists 'npm')) {
+        $turboPkgPath = Join-Path $ProjectRoot 'node_modules\turbo\package.json'
+        if (Test-Path -LiteralPath $turboPkgPath) {
+            try {
+                $curTurboRaw = (Get-Content -LiteralPath $turboPkgPath -Raw | ConvertFrom-Json).version
+                $latestTurboRaw = (& npm view turbo version 2>$null | Out-String).Trim()
+                if ($curTurboRaw -match '^(\d+\.\d+\.\d+)' -and $latestTurboRaw -match '^(\d+\.\d+\.\d+)') {
+                    $curVer = [version]$curTurboRaw
+                    $latVer = [version]$latestTurboRaw
+                    if ($latVer -gt $curVer -and $latVer.Major -eq $curVer.Major) {
+                        Write-Step "Updating turbo ($curVer -> $latVer)"
+                        & pnpm add -D -w "turbo@^$latVer" --prefer-offline
+                        if ($LASTEXITCODE -eq 0) {
+                            $installHash = Get-InstallFingerprint
+                            Save-RunnerState -InstallHash $installHash -BuildStamp $(if ($state) { $state.buildStamp } else { '' })
+                            Write-Success "turbo updated to v$latVer"
+                        }
+                    }
+                }
+            }
+            catch {}
+        }
+    }
+
     # 4. Ensure Environment, SQLite DB & Seed (via optimized bootstrap)
     Write-Step "Validating Environment & Database"
     & node (Join-Path $ProjectRoot 'scripts\bootstrap.mjs')
