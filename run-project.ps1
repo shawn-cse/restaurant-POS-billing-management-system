@@ -535,8 +535,13 @@ try {
             throw "Cannot build project: workspace dependencies are missing. Connect to the internet and re-run to download required packages first."
         }
         try {
-            Invoke-WithRetry -StepName "pnpm build" -MaxRetries 0 -Action {
+            Invoke-WithRetry -StepName "pnpm build" -MaxRetries $(if ($isOnline) { 1 } else { 0 }) -Action {
                 & pnpm exec turbo run build --ui=stream
+            } -OnRetry {
+                if ($isOnline) {
+                    Write-Info "Checking/downloading missing packages before retry..."
+                    & pnpm install --prefer-offline
+                }
             }
         }
         catch {
