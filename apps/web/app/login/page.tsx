@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { Logo } from "@/components/layout/logo";
+import { FeedbackBubbleWidget } from "@/components/customer/feedback-bubble-widget";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
@@ -234,6 +235,7 @@ export default function LoginPage() {
           </div>
         </aside>
       </motion.div>
+      <FeedbackBubbleWidget />
     </main>
   );
 }

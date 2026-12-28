@@ -982,4 +982,69 @@ export async function seedOperationsData(prisma: PrismaClient, ctx: SeedOpsConte
       ],
     });
   }
+
+  // 11. Customer Feedback, Complaints & Food Ratings
+  if ((await prisma.customerFeedback.count({ where: { branchId } })) === 0) {
+    await prisma.customerFeedback.createMany({
+      data: [
+        {
+          branchId,
+          customerId: customerIds[1] ?? null,
+          customerName: 'Nadia Rahman',
+          phone: '01711223344',
+          category: 'FOOD_FEEDBACK',
+          subject: 'Loved the Tom Yum & Pad Thai!',
+          message: 'Authentic Thai flavor, fresh prawns, and fast serving at our table.',
+          rating: 5,
+          foodItemName: 'Thai Tom Yum Goong Soup',
+          status: 'SOLVED',
+          adminNote: 'Shared praise with Main Kitchen team.',
+          resolvedById: ownerId,
+          resolvedAt: new Date(Date.now() - 4 * 3_600_000),
+          createdAt: new Date(Date.now() - 18 * 3_600_000),
+        },
+        {
+          branchId,
+          customerId: customerIds[2] ?? null,
+          customerName: 'Tariqul Islam',
+          phone: '01819334455',
+          category: 'COMPLAINT',
+          subject: 'Takeaway order packaging delay',
+          message: 'Food tasted good, though takeaway packing took 15 extra minutes during dinner rush.',
+          rating: 3,
+          status: 'NEW',
+          createdAt: new Date(Date.now() - 3 * 3_600_000),
+        },
+        {
+          branchId,
+          customerId: customerIds[5] ?? null,
+          customerName: 'Sadia Chowdhury',
+          phone: '01755667788',
+          category: 'FOOD_FEEDBACK',
+          subject: 'Super fresh Mango Lassi & Kacchi',
+          message: 'Mango lassi was chilled and naturally sweet, beef kacchi portion was generous.',
+          rating: 5,
+          foodItemName: 'Fresh Mango Lassi',
+          status: 'IN_REVIEW',
+          adminNote: 'Noted under counter quality review.',
+          createdAt: new Date(Date.now() - 6 * 3_600_000),
+        },
+        {
+          branchId,
+          customerId: customerIds[0] ?? null,
+          customerName: 'Sean',
+          phone: '8123',
+          category: 'RATING',
+          subject: 'Clean dining hall & friendly staff',
+          message: 'Self-order QR worked smoothly from our phone without any waiting.',
+          rating: 5,
+          status: 'SOLVED',
+          adminNote: 'Thanked customer at counter.',
+          resolvedById: ownerId,
+          resolvedAt: new Date(Date.now() - 2 * 3_600_000),
+          createdAt: new Date(Date.now() - 10 * 3_600_000),
+        },
+      ],
+    });
+  }
 }

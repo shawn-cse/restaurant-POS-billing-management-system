@@ -21,6 +21,7 @@
 | **Inventory & Recipes** | [http://localhost:3000/inventory](http://localhost:3000/inventory) | Recipe-linked stock deduction per food order, Shopping List, Purchase Orders, Suppliers & Waste logs |
 | **Team & Attendance** | [http://localhost:3000/attendance](http://localhost:3000/attendance) | Weekly Office Schedule (Sat–Fri + office hours), clock-in/out punctuality, leave & payroll |
 | **Customers** | [http://localhost:3000/customers](http://localhost:3000/customers) | Phone-indexed customers (auto-updates latest name), order history & Loyalty Points → Taka balance |
+| **Feedback & Complaints** | [http://localhost:3000/feedback](http://localhost:3000/feedback) | Excel-style Admin sheet for customer feedback, complaints, food ratings & uploaded documents (Mark Solved) |
 | **Marketing & Loyalty** | [http://localhost:3000/marketing](http://localhost:3000/marketing) | Coupons (`URBAN10`, `SEAFOOD150`), Happy Hour, Campaigns & Loyalty Points conversion |
 | **Payment Gateways** | [http://localhost:3000/settings/payment-gateways](http://localhost:3000/settings/payment-gateways) | Enable/disable SSLCommerz online payment for self-orders (cash/bank counter settlements always active) |
 | **Backend API** | [http://localhost:4001/api/v1](http://localhost:4001/api/v1) | NestJS REST API & WebSockets |

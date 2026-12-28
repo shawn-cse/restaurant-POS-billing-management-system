@@ -1,0 +1,202 @@
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
+import type {
+  CreateFeedbackDto,
+  FeedbackCategoryDto,
+  FeedbackStatusDto,
+  UpdateFeedbackStatusDto,
+} from '@urbanbite/types';
+import { NotificationsService } from '../../notifications/notifications.service';
+import { PrismaService } from '../../prisma/prisma.service';
+import { upsertCustomerByPhone } from '../customers/customer-identity';
+import { cleanComment } from '../ratings/ratings.service';
+
+@Injectable()
+export class FeedbackService {
+  private readonly logger = new Logger(FeedbackService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+  ) {}
+
+  private async resolveBranch(branchId?: string) {
+    const branch = branchId
+      ? await this.prisma.branch.findFirst({
+          where: { id: branchId, isActive: true },
+          select: { id: true, name: true },
+        })
+      : await this.prisma.branch.findFirst({
+          where: { isActive: true },
+          orderBy: { createdAt: 'asc' },
+          select: { id: true, name: true },
+        });
+    if (!branch) {
+      throw new NotFoundException('No active restaurant branch found');
+    }
+    return branch;
+  }
+
+  async createPublic(dto: CreateFeedbackDto) {
+    const branch = await this.resolveBranch(dto.branchId);
+    const cleanName = cleanComment(dto.customerName) ?? dto.customerName.trim();
+    const cleanSubject = cleanComment(dto.subject) ?? dto.subject.trim();
+    const cleanMessage = cleanComment(dto.message) ?? dto.message.trim();
+    const cleanFood = dto.foodItemName
+      ? cleanComment(dto.foodItemName)
+      : null;
+
+    const customer = await upsertCustomerByPhone(this.prisma, branch.id, {
+      phone: dto.phone,
+      name: cleanName,
+    }).catch(() => null);
+
+    const created = await this.prisma.customerFeedback.create({
+      data: {
+        branchId: branch.id,
+        customerId: customer?.id ?? null,
+        customerName: cleanName,
+        phone: dto.phone.trim(),
+        category: dto.category,
+        subject: cleanSubject,
+        message: cleanMessage,
+        rating: dto.rating ?? null,
+        foodItemName: cleanFood,
+        attachmentUrl: dto.attachmentUrl ?? null,
+        attachmentName: dto.attachmentName ?? null,
+        status: 'NEW',
+      },
+    });
+
+    try {
+      const label =
+        dto.category === 'COMPLAINT'
+          ? 'New customer complaint'
+          : dto.category === 'FOOD_FEEDBACK'
+            ? 'New food feedback'
+            : dto.category === 'RATING'
+              ? 'New customer rating'
+              : 'New customer feedback';
+      await this.notifications.notifyByPermission(branch.id, 'ratings.view', {
+        type: 'feedback.new',
+        title: label,
+        body: `${cleanName} (${dto.phone.trim()}): ${cleanSubject}`,
+        entity: 'CustomerFeedback',
+        entityId: created.id,
+      });
+    } catch (err) {
+      this.logger.warn(
+        `Notification skipped for feedback ${created.id}: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+
+    return created;
+  }
+
+  async list(
+    branchId: string,
+    filters: {
+      status?: FeedbackStatusDto;
+      category?: FeedbackCategoryDto;
+      q?: string;
+    },
+  ) {
+    const query = filters.q?.trim();
+    const where: Prisma.CustomerFeedbackWhereInput = {
+      branchId,
+      ...(filters.status ? { status: filters.status } : {}),
+      ...(filters.category ? { category: filters.category } : {}),
+      ...(query
+        ? {
+            OR: [
+              { customerName: { contains: query } },
+              { phone: { contains: query } },
+              { subject: { contains: query } },
+              { message: { contains: query } },
+              { foodItemName: { contains: query } },
+            ],
+          }
+        : {}),
+    };
+
+    const [items, allBranchRows] = await Promise.all([
+      this.prisma.customerFeedback.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        take: 300,
+      }),
+      this.prisma.customerFeedback.findMany({
+        where: { branchId },
+        select: { status: true, category: true, rating: true },
+      }),
+    ]);
+
+    const rated = allBranchRows.filter((r) => typeof r.rating === 'number');
+    const avgRating = rated.length
+      ? Math.round(
+          (rated.reduce((s, r) => s + (r.rating ?? 0), 0) / rated.length) * 10,
+        ) / 10
+      : null;
+
+    return {
+      items,
+      summary: {
+        total: allBranchRows.length,
+        newCount: allBranchRows.filter((r) => r.status === 'NEW').length,
+        inReviewCount: allBranchRows.filter((r) => r.status === 'IN_REVIEW').length,
+        solvedCount: allBranchRows.filter((r) => r.status === 'SOLVED').length,
+        closedCount: allBranchRows.filter((r) => r.status === 'CLOSED').length,
+        complaintsCount: allBranchRows.filter((r) => r.category === 'COMPLAINT').length,
+        ratedCount: rated.length,
+        avgRating,
+      },
+    };
+  }
+
+  async updateStatus(
+    branchId: string,
+    id: string,
+    actorId: string,
+    dto: UpdateFeedbackStatusDto,
+  ) {
+    const existing = await this.prisma.customerFeedback.findFirst({
+      where: { id, branchId },
+    });
+    if (!existing) {
+      throw new NotFoundException('Feedback entry not found');
+    }
+
+    const nextStatus = dto.status ?? existing.status;
+    const isResolved = nextStatus === 'SOLVED' || nextStatus === 'CLOSED';
+
+    return this.prisma.customerFeedback.update({
+      where: { id },
+      data: {
+        ...(dto.status !== undefined ? { status: dto.status } : {}),
+        ...(dto.adminNote !== undefined
+          ? { adminNote: dto.adminNote?.trim() || null }
+          : {}),
+        ...(dto.status !== undefined
+          ? isResolved
+            ? { resolvedById: actorId, resolvedAt: new Date() }
+            : { resolvedById: null, resolvedAt: null }
+          : {}),
+      },
+    });
+  }
+
+  async remove(branchId: string, id: string) {
+    const existing = await this.prisma.customerFeedback.findFirst({
+      where: { id, branchId },
+    });
+    if (!existing) {
+      throw new NotFoundException('Feedback entry not found');
+    }
+    await this.prisma.customerFeedback.delete({ where: { id } });
+    return { ok: true };
+  }
+}

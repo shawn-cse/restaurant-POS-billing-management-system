@@ -131,6 +131,7 @@ model Branch {
   documents         Document[]
   verifactuSettings VerifactuSettings?
   verifactuRecords  VerifactuRecord[]
+  customerFeedbacks CustomerFeedback[]
 
   name      String
   address   String?
@@ -1471,9 +1472,10 @@ model Customer {
   orders           Order[]
   giftCards        GiftCard[]
   addresses        CustomerAddress[]
-  referralsMade    Referral[]        @relation("ReferralReferrer")
-  referralReceived Referral?         @relation("ReferralReferred")
-  pointsLedger     PointsLedger[]
+  referralsMade     Referral[]         @relation("ReferralReferrer")
+  referralReceived  Referral?          @relation("ReferralReferred")
+  pointsLedger      PointsLedger[]
+  feedbacks         CustomerFeedback[]
 
   @@index([branchId, phone])
   @@map("customers")
@@ -3534,6 +3536,53 @@ model OrderRating {
 
   @@index([branchId, createdAt])
   @@map("order_ratings")
+}
+
+// ---------------------------------------------------------------------------
+// Customer Feedback, Complaints & Food Ratings (public chat widget -> admin)
+// ---------------------------------------------------------------------------
+
+enum FeedbackCategory {
+  FOOD_FEEDBACK
+  RATING
+  COMPLAINT
+  FEEDBACK
+}
+
+enum FeedbackStatus {
+  NEW
+  IN_REVIEW
+  SOLVED
+  CLOSED
+}
+
+model CustomerFeedback {
+  id         String    @id @default(cuid())
+  branchId   String
+  branch     Branch    @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  customerId String?
+  customer   Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+
+  customerName   String
+  phone          String
+  category       FeedbackCategory @default(FEEDBACK)
+  subject        String
+  message        String
+  rating         Int?
+  foodItemName   String?
+  attachmentUrl  String?
+  attachmentName String?
+  status         FeedbackStatus   @default(NEW)
+  adminNote      String?
+  resolvedById   String?
+  resolvedAt     DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([branchId, status, createdAt])
+  @@index([branchId, category, createdAt])
+  @@map("customer_feedbacks")
 }
 
 // ---------------------------------------------------------------------------

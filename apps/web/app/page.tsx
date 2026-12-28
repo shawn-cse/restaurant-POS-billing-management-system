@@ -16,6 +16,7 @@ import { useState, useSyncExternalStore } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { Logo } from "@/components/layout/logo";
 import { AuthRedirectGate } from "@/components/marketing/auth-redirect-gate";
+import { FeedbackBubbleWidget } from "@/components/customer/feedback-bubble-widget";
 
 export default function HomePage() {
   const origin = useSyncExternalStore(
@@ -179,6 +180,7 @@ export default function HomePage() {
           </section>
         </div>
       </div>
+      <FeedbackBubbleWidget />
     </main>
   );
 }

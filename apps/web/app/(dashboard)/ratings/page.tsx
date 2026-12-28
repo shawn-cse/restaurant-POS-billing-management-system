@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -18,9 +19,17 @@ export default function RatingsPage() {
   const max = Math.max(1, ...(data?.distribution ?? []).map((d) => d.count));
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-[32px] font-semibold tracking-tight text-foreground">Customer ratings</h1>
-        <p className="text-sm text-muted-foreground">Left by guests after a paid table order. One rating per order.</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-[32px] font-semibold tracking-tight text-foreground">Customer ratings</h1>
+          <p className="text-sm text-muted-foreground">Left by guests after a paid table order. One rating per order.</p>
+        </div>
+        <Link
+          href="/feedback"
+          className="inline-flex h-9 items-center rounded-lg border border-border px-3 text-xs font-medium text-foreground hover:bg-secondary"
+        >
+          Open Feedback &amp; Complaints Sheet
+        </Link>
       </div>
       <Card className="grid grid-cols-2 gap-3 p-4 sm:max-w-md">
         <div className="flex flex-col gap-1.5"><Label htmlFor="rt-from">From</Label><DatePicker id="rt-from" value={from} onValueChange={setFrom} /></div>

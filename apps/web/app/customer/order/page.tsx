@@ -22,6 +22,7 @@ import {
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { Logo } from "@/components/layout/logo";
+import { FeedbackBubbleWidget } from "@/components/customer/feedback-bubble-widget";
 import { cartLineKey, portionText, type Portion } from "@/components/pos/cart-line";
 import { ModifierPickerDialog, type PickerItem } from "@/components/pos/modifier-picker-dialog";
 import { Button } from "@/components/ui/button";
@@ -556,6 +557,7 @@ export default function CustomerSelfOrderPage() {
             </div>
           </Card>
         </main>
+        <FeedbackBubbleWidget menuItemNames={catalog?.categories.flatMap((c) => c.items.map((i) => i.name))} />
       </div>
     );
   }
@@ -1143,6 +1145,10 @@ export default function CustomerSelfOrderPage() {
           if (!pickerItem) return;
           addLine(pickerItem, ids, label, portion);
         }}
+      />
+      <FeedbackBubbleWidget
+        offsetBottomMobile={!mobileCartOpen}
+        menuItemNames={catalog?.categories.flatMap((c) => c.items.map((i) => i.name))}
       />
     </div>
   );
