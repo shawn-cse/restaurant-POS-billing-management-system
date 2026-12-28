@@ -5,7 +5,7 @@ import {
   PERMISSIONS,
   STAFF_ROLES,
 } from '@urbanbite/types';
-import { encryptSecret } from '../integration-hub/secret-box';
+import { decryptSecret, encryptSecret } from '../integration-hub/secret-box';
 import { syncCuratedMenuAndInventory } from './curated-menu';
 import { PrismaService } from './prisma.service';
 import { seedOperationsData } from './seed-operations-data';
@@ -261,31 +261,51 @@ export class DatabaseInitService implements OnApplicationBootstrap {
       owner.id,
     );
 
-    // 9. SSLCommerz Sandbox config if secret present
-    const existingGw = await this.prisma.paymentGatewayConnection.findFirst({
-      where: { restaurantId: restaurant.id },
-    });
-    if (!existingGw && (process.env.JWT_SECRET || process.env.INTEGRATION_SECRET_KEY)) {
-      const creds = {
-        storeId: process.env.SSLCOMMERZ_STORE_ID || 'pos6b19658728c1e',
-        storePassword: process.env.SSLCOMMERZ_STORE_PASSWORD || 'mgU9EQaviche',
-      };
-      const enc = encryptSecret(
-        JSON.stringify(creds),
-        `${restaurant.id}:gw:sslcommerz:TEST`,
-      );
-      await this.prisma.paymentGatewayConnection.create({
-        data: {
-          restaurantId: restaurant.id,
-          provider: 'sslcommerz',
-          country: 'BD',
-          enabled: true,
-          mode: 'TEST',
-          testCredentialsEnc: enc,
-          testKeys: ['storeId', 'storePassword'],
-          liveKeys: [],
-        },
+    // 9. SSLCommerz Sandbox config — seed or repair if missing/undecryptable on fresh clone
+    if (process.env.JWT_SECRET || process.env.INTEGRATION_SECRET_KEY) {
+      const gwCtx = `${restaurant.id}:gw:sslcommerz:TEST`;
+      const existingGw = await this.prisma.paymentGatewayConnection.findFirst({
+        where: { restaurantId: restaurant.id, provider: 'sslcommerz' },
       });
+      let needsCredSync = !existingGw || !existingGw.testCredentialsEnc;
+      if (existingGw?.testCredentialsEnc) {
+        try {
+          decryptSecret(existingGw.testCredentialsEnc, gwCtx);
+        } catch {
+          needsCredSync = true;
+        }
+      }
+      if (needsCredSync) {
+        const creds = {
+          storeId: process.env.SSLCOMMERZ_STORE_ID || 'pos6b19658728c1e',
+          storePassword: process.env.SSLCOMMERZ_STORE_PASSWORD || 'mgU9EQaviche',
+        };
+        const enc = encryptSecret(JSON.stringify(creds), gwCtx);
+        if (existingGw) {
+          await this.prisma.paymentGatewayConnection.update({
+            where: { id: existingGw.id },
+            data: {
+              enabled: true,
+              mode: 'TEST',
+              testCredentialsEnc: enc,
+              testKeys: ['storeId', 'storePassword'],
+            },
+          });
+        } else {
+          await this.prisma.paymentGatewayConnection.create({
+            data: {
+              restaurantId: restaurant.id,
+              provider: 'sslcommerz',
+              country: 'BD',
+              enabled: true,
+              mode: 'TEST',
+              testCredentialsEnc: enc,
+              testKeys: ['storeId', 'storePassword'],
+              liveKeys: [],
+            },
+          });
+        }
+      }
     }
 
     // 10. Seed Operations, Customers, Attendance, Marketing, Accounting & Active Orders

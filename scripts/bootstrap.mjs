@@ -38,6 +38,8 @@ if (!existsSync(envPath)) {
     'CORS_ORIGIN="http://localhost:3000"',
     'UPLOADS_DIR="./data/uploads"',
     'JWT_SECRET_STATE_FILE="./data/state/jwt-secret"',
+    'SSLCOMMERZ_STORE_ID="pos6b19658728c1e"',
+    'SSLCOMMERZ_STORE_PASSWORD="mgU9EQaviche"',
     '',
   ].join('\n');
   writeFileSync(envPath, defaultEnv, 'utf8');
