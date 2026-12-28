@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     Smart, offline-aware prerequisite check, cached install/build, and launcher for UrbanBite.
 
