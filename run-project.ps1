@@ -427,7 +427,7 @@ try {
     $config = Read-ProjectConfig
 
     Write-Host "==================================================================" -ForegroundColor Cyan
-    Write-Host "  UrbanBite - Smart Project Runner (Dhaka · Rd no. 324 Dhaka)" -ForegroundColor White
+    Write-Host "  UrbanBite - Smart Project Runner (Dhaka - Rd no. 324 Dhaka)" -ForegroundColor White
     Write-Host "  Root : $ProjectRoot" -ForegroundColor Gray
     Write-Host "==================================================================" -ForegroundColor Cyan
 
@@ -461,7 +461,7 @@ try {
         Write-Step "Installing Workspace Dependencies"
         if (-not $isOnline) {
             if ($depsReady -and -not $ForceInstall) {
-                Write-Warn "Offline mode: cannot download updates — proceeding directly with existing local dependencies."
+                Write-Warn "Offline mode: cannot download updates - proceeding directly with existing local dependencies."
             }
             else {
                 Write-Warn "Offline mode: attempting install from local pnpm store (--offline)..."
