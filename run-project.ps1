@@ -460,13 +460,25 @@ try {
     else {
         Write-Step "Installing Workspace Dependencies"
         if (-not $isOnline) {
-            Write-Warn "Offline mode: attempting install from local pnpm store (--offline)..."
-            $global:LASTEXITCODE = 0
-            & pnpm install --offline
-            if ($LASTEXITCODE -ne 0) {
-                throw "Internet connection required: Dependencies are missing or lockfile changed, and offline install failed. Connect to the internet and re-run."
+            if ($depsReady -and -not $ForceInstall) {
+                Write-Warn "Offline mode: cannot download updates — proceeding directly with existing local dependencies."
             }
-            Write-Success "Dependencies restored from local offline store"
+            else {
+                Write-Warn "Offline mode: attempting install from local pnpm store (--offline)..."
+                $global:LASTEXITCODE = 0
+                & pnpm install --offline
+                if ($LASTEXITCODE -ne 0) {
+                    if ($depsReady) {
+                        Write-Warn "Offline store sync failed, continuing directly with existing local dependencies."
+                    }
+                    else {
+                        throw "Internet connection required: Dependencies are missing and cannot be downloaded while offline. Connect to the internet and re-run."
+                    }
+                }
+                else {
+                    Write-Success "Dependencies restored from local offline store"
+                }
+            }
         }
         else {
             Invoke-WithRetry -StepName "pnpm install" -MaxRetries 1 -Action {
@@ -487,20 +499,13 @@ try {
     }
     Write-Success "Environment, SQLite database, and seed verified"
 
-    # 5. Smart Build Validation (build on first run or when code changed; skip when unchanged)
+    # 5. Build Verification (always run incremental build before launch so every run is verified)
     $buildStamp = Get-BuildFingerprint
-    $buildsReady = Test-BuildArtifactsReady
-    $buildStampValid = ($null -ne $state) -and ($state.buildStamp -eq $buildStamp) -and $buildsReady
-
     if ($SkipBuild) {
         Write-Info "Skipping build (-SkipBuild)"
     }
-    elseif (-not $ForceBuild -and $buildStampValid) {
-        Write-Step "Checking Project Build"
-        Write-Success "Build artifacts verified & unchanged - skipping rebuild"
-    }
     else {
-        Write-Step "Building Project (changes detected or first run)"
+        Write-Step "Building Project"
         if (-not $depsReady) {
             throw "Cannot build project: workspace dependencies are missing. Connect to the internet and re-run to download required packages first."
         }
@@ -511,12 +516,12 @@ try {
         }
         catch {
             if (-not $isOnline) {
-                throw "Build failed while OFFLINE (cannot download missing packages or build resources without internet). Connect to the internet and re-run. Details: $($_.Exception.Message)"
+                throw "Build failed while OFFLINE (cannot download missing resources without internet). Connect to the internet and re-run. Details: $($_.Exception.Message)"
             }
             throw "Build failed: $($_.Exception.Message)"
         }
         Save-RunnerState -InstallHash $installHash -BuildStamp $buildStamp
-        Write-Success "All packages & apps built cleanly"
+        Write-Success "Build completed cleanly"
     }
 
     # 6. Pre-launch Port Validation & URLs
