@@ -196,8 +196,8 @@ export class DisplayService {
     if (!branch) {
       return {
         restaurantName: 'UrbanBite',
-        branchName: 'Main Branch',
-        address: 'Road No 123, Dhaka',
+        branchName: 'Dhaka',
+        address: 'Rd no. 324 Dhaka',
         currency: 'BDT',
         preparing: [],
         ready: [],
@@ -221,10 +221,14 @@ export class DisplayService {
         id: true,
         orderId: true,
         status: true,
+        prepMinutes: true,
+        estimatedReadyAt: true,
         order: {
           select: {
             orderNumber: true,
             type: true,
+            guestName: true,
+            customer: { select: { name: true } },
             table: { select: { number: true, name: true } },
           },
         },
@@ -239,6 +243,9 @@ export class DisplayService {
         orderNumber: string;
         type: string;
         tableName: string | null;
+        customerName: string | null;
+        prepMinutes: number | null;
+        estimatedReadyAt: string | null;
         statuses: string[];
       }
     >();
@@ -247,27 +254,53 @@ export class DisplayService {
       const tableName = k.order.table
         ? (k.order.table.name ?? `Table ${k.order.table.number}`)
         : null;
+      const customerName = k.order.customer?.name ?? k.order.guestName ?? null;
+      const est = k.estimatedReadyAt ? k.estimatedReadyAt.toISOString() : null;
       if (existing) {
         existing.statuses.push(k.status);
+        if (k.prepMinutes != null) existing.prepMinutes = k.prepMinutes;
+        if (est && (!existing.estimatedReadyAt || est > existing.estimatedReadyAt)) {
+          existing.estimatedReadyAt = est;
+        }
       } else {
         byOrder.set(k.orderId, {
           orderId: k.orderId,
           orderNumber: k.order.orderNumber,
           type: k.order.type,
           tableName,
+          customerName,
+          prepMinutes: k.prepMinutes ?? null,
+          estimatedReadyAt: est,
           statuses: [k.status],
         });
       }
     }
 
-    const preparing: { orderNumber: string; type: string; tableName: string | null }[] = [];
-    const ready: { orderNumber: string; type: string; tableName: string | null }[] = [];
+    const preparing: {
+      orderNumber: string;
+      type: string;
+      tableName: string | null;
+      customerName: string | null;
+      prepMinutes: number | null;
+      estimatedReadyAt: string | null;
+    }[] = [];
+    const ready: {
+      orderNumber: string;
+      type: string;
+      tableName: string | null;
+      customerName: string | null;
+      prepMinutes: number | null;
+      estimatedReadyAt: string | null;
+    }[] = [];
     for (const entry of byOrder.values()) {
       const allReady = entry.statuses.every((s) => s === 'READY');
       const row = {
         orderNumber: entry.orderNumber,
         type: entry.type,
         tableName: entry.tableName,
+        customerName: entry.customerName,
+        prepMinutes: entry.prepMinutes,
+        estimatedReadyAt: entry.estimatedReadyAt,
       };
       if (allReady) ready.push(row);
       else preparing.push(row);
@@ -276,7 +309,7 @@ export class DisplayService {
     return {
       restaurantName: branch.restaurant.name,
       branchName: branch.name,
-      address: branch.address ?? 'Road No 123, Dhaka',
+      address: branch.address ?? 'Rd no. 324 Dhaka',
       currency: branch.restaurant.currency,
       preparing: preparing.slice(0, 12),
       ready: ready.slice(0, 12),

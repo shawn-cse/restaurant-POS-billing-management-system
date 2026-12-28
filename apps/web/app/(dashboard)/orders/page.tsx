@@ -47,7 +47,7 @@ const chip = (on: boolean) =>
 
 function fmtDateTime(iso: string) {
   const d = new Date(iso);
-  return `${d.toLocaleDateString([], { month: "short", day: "numeric" })}, ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+  return `${d.toLocaleDateString([], { month: "short", day: "numeric" })}, ${d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", hour12: true })}`;
 }
 
 function OrdersView() {

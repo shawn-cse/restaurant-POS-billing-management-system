@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { TimePicker } from "@/components/ui/time-picker";
 import { useBranch } from "@/hooks/use-branch";
 import {
   useHrActions,
@@ -18,7 +19,6 @@ import {
   usePayrollRun,
   usePayrollRuns,
   usePerformance,
-  useShifts,
   useWeeklySchedule,
 } from "@/hooks/use-hr";
 import { ApiError } from "@/lib/api";
@@ -29,7 +29,7 @@ const iso = (d: Date) => d.toISOString().slice(0, 10);
 const addDays = (d: Date, n: number) => new Date(d.getTime() + n * 86_400_000);
 const errMsg = (e: unknown) => (e instanceof ApiError ? e.message : "Something went wrong");
 const fmtDate = (s: string) => new Date(s).toLocaleDateString([], { day: "numeric", month: "short" });
-const fmtTime = (s: string) => new Date(s).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const fmtTime = (s: string) => new Date(s).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", hour12: true });
 const TABS = ["schedule", "leave", "payroll", "performance"] as const;
 type Tab = (typeof TABS)[number];
 
@@ -118,28 +118,29 @@ function WeeklyOfficeScheduleCard({ branchId }: { branchId: string | null }) {
       </div>
 
       <div className="grid gap-3 sm:grid-cols-3">
-        <label className="flex flex-col gap-1 text-xs">
-          <span className="text-muted-foreground">Office start time</span>
-          <Input
-            type="time"
+        <div className="flex flex-col gap-1 text-xs">
+          <span className="text-muted-foreground">Office start time (AM/PM)</span>
+          <TimePicker
+            aria-label="Office start time"
             value={cur.officeStartTime}
-            onChange={(e) => setDraft({ ...cur, officeStartTime: e.target.value })}
+            onValueChange={(v) => setDraft({ ...cur, officeStartTime: v })}
           />
-        </label>
-        <label className="flex flex-col gap-1 text-xs">
-          <span className="text-muted-foreground">Office end time</span>
-          <Input
-            type="time"
+        </div>
+        <div className="flex flex-col gap-1 text-xs">
+          <span className="text-muted-foreground">Office end time (AM/PM)</span>
+          <TimePicker
+            aria-label="Office end time"
             value={cur.officeEndTime}
-            onChange={(e) => setDraft({ ...cur, officeEndTime: e.target.value })}
+            onValueChange={(v) => setDraft({ ...cur, officeEndTime: v })}
           />
-        </label>
+        </div>
         <label className="flex flex-col gap-1 text-xs">
           <span className="text-muted-foreground">Late grace period (minutes)</span>
           <Input
             type="number"
             min="0"
             max="180"
+            className="h-10"
             value={cur.graceMinutes}
             onChange={(e) => setDraft({ ...cur, graceMinutes: Number(e.target.value) || 0 })}
           />
@@ -150,68 +151,11 @@ function WeeklyOfficeScheduleCard({ branchId }: { branchId: string | null }) {
 }
 
 function Schedule({ branchId }: { branchId: string | null }) {
-  const [from, setFrom] = useState(() => iso(new Date()));
-  const to = iso(addDays(new Date(from), 6));
-  const { data: shifts, isLoading } = useShifts(branchId, from, to);
-  const { data: staff } = usePay(branchId);
-  const { addShift, deleteShift } = useHrActions(branchId);
-  const [form, setForm] = useState({ userId: "", date: iso(new Date()), start: "10:00", end: "22:00" });
-
-  const submit = () => {
-    if (!form.userId) return toast.error("Pick a staff member");
-    addShift.mutate(
-      {
-        userId: form.userId,
-        startsAt: new Date(`${form.date}T${form.start}`).toISOString(),
-        endsAt: new Date(`${form.date}T${form.end}`).toISOString(),
-      },
-      { onSuccess: () => toast.success("Shift added"), onError: (e) => toast.error(errMsg(e)) },
-    );
-  };
-
   return (
     <div className="flex flex-col gap-4">
       <WeeklyOfficeScheduleCard branchId={branchId} />
-      <Card className="grid gap-3 p-4 sm:grid-cols-5">
-        <select
-          aria-label="Staff"
-          value={form.userId}
-          onChange={(e) => setForm({ ...form, userId: e.target.value })}
-          className="rounded-lg border border-border bg-background px-2 py-2 text-sm"
-        >
-          <option value="">Staff…</option>
-          {staff?.map((s) => (
-            <option key={s.userId} value={s.userId}>
-              {s.name}
-            </option>
-          ))}
-        </select>
-        <DatePicker value={form.date} onValueChange={(v) => setForm({ ...form, date: v })} />
-        <Input type="time" value={form.start} onChange={(e) => setForm({ ...form, start: e.target.value })} />
-        <Input type="time" value={form.end} onChange={(e) => setForm({ ...form, end: e.target.value })} />
-        <Button onClick={submit} disabled={addShift.isPending}>Add shift</Button>
-      </Card>
-      <div className="flex items-center gap-2 text-sm">
-        <Button size="sm" variant="outline" onClick={() => setFrom(iso(addDays(new Date(from), -7)))}>← Prev</Button>
-        <span className="text-muted-foreground">{fmtDate(from)} – {fmtDate(to)}</span>
-        <Button size="sm" variant="outline" onClick={() => setFrom(iso(addDays(new Date(from), 7)))}>Next →</Button>
-      </div>
-      <Card className="flex flex-col divide-y divide-border p-2">
-        {isLoading ? (
-          <Skeleton className="m-4 h-12" />
-        ) : shifts && shifts.length > 0 ? (
-          shifts.map((s) => (
-            <div key={s.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
-              <span className="font-medium text-foreground">{s.user.name}</span>
-              <span className="text-muted-foreground">
-                {fmtDate(s.startsAt)} · {fmtTime(s.startsAt)} – {fmtTime(s.endsAt)}
-              </span>
-              <Button size="sm" variant="outline" onClick={() => deleteShift.mutate(s.id)}>Remove</Button>
-            </div>
-          ))
-        ) : (
-          <p className="p-6 text-center text-sm text-muted-foreground">No shifts this week.</p>
-        )}
+      <Card className="p-4 text-xs text-muted-foreground">
+        One unified weekly office schedule applies automatically to all UrbanBite staff (Admin, Cashier, Kitchen Staff, and Waiter) for Attendance punctuality and Payroll calculations.
       </Card>
     </div>
   );

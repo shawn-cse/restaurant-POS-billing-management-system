@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   Download,
   ExternalLink,
-  Eye,
   FileText,
   MessageSquareHeart,
   Search,
@@ -41,39 +40,35 @@ import { cn } from "@/lib/utils";
 
 const STATUS_TABS: { key: FeedbackStatusDto | "ALL"; label: string }[] = [
   { key: "ALL", label: "All" },
-  { key: "NEW", label: "New" },
-  { key: "IN_REVIEW", label: "In Review" },
+  { key: "REVIEW", label: "Review" },
   { key: "SOLVED", label: "Solved" },
-  { key: "CLOSED", label: "Closed" },
 ];
 
 const CATEGORY_FILTERS: { key: FeedbackCategoryDto | "ALL"; label: string }[] = [
   { key: "ALL", label: "All Types" },
   { key: "COMPLAINT", label: "Complaints" },
-  { key: "FOOD_FEEDBACK", label: "Food Feedback" },
-  { key: "RATING", label: "Ratings" },
-  { key: "FEEDBACK", label: "General" },
+  { key: "FOOD_FEEDBACK", label: "Food Ratings" },
+  { key: "FEEDBACK", label: "Feedback" },
 ];
 
 const CATEGORY_META: Record<FeedbackCategoryDto, { label: string; className: string }> = {
   COMPLAINT: { label: "Complaint", className: "bg-destructive/15 text-destructive border-destructive/30" },
-  FOOD_FEEDBACK: { label: "Food Feedback", className: "bg-primary/15 text-primary border-primary/30" },
-  RATING: { label: "Rating", className: "bg-amber-500/15 text-amber-600 border-amber-500/30" },
-  FEEDBACK: { label: "General", className: "bg-secondary text-foreground border-border" },
+  FOOD_FEEDBACK: { label: "Food Rating", className: "bg-primary/15 text-primary border-primary/30" },
+  RATING: { label: "Food Rating", className: "bg-amber-500/15 text-amber-600 border-amber-500/30" },
+  FEEDBACK: { label: "Feedback", className: "bg-secondary text-foreground border-border" },
 };
 
 const STATUS_META: Record<FeedbackStatusDto, { label: string; className: string }> = {
-  NEW: { label: "New", className: "bg-warning/15 text-warning" },
-  IN_REVIEW: { label: "In Review", className: "bg-primary/15 text-primary" },
+  REVIEW: { label: "Review", className: "bg-warning/15 text-warning" },
   SOLVED: { label: "Solved", className: "bg-success/15 text-success" },
-  CLOSED: { label: "Closed", className: "bg-muted text-muted-foreground" },
 };
 
 function fmtDateTime(iso: string) {
   const d = new Date(iso);
   return `${d.toLocaleDateString([], { month: "short", day: "numeric" })}, ${d.toLocaleTimeString([], {
-    hour: "2-digit",
+    hour: "numeric",
     minute: "2-digit",
+    hour12: true,
   })}`;
 }
 
@@ -212,9 +207,9 @@ export default function FeedbackAdminPage() {
           <p className="mt-1 text-2xl font-bold tabular-nums">{summary?.total ?? 0}</p>
         </Card>
         <Card className="p-3.5">
-          <p className="text-xs text-muted-foreground">Open / New</p>
+          <p className="text-xs text-muted-foreground">Under Review</p>
           <p className="mt-1 text-2xl font-bold tabular-nums text-warning">
-            {(summary?.newCount ?? 0) + (summary?.inReviewCount ?? 0)}
+            {summary?.reviewCount ?? 0}
           </p>
         </Card>
         <Card className="p-3.5">
@@ -254,9 +249,9 @@ export default function FeedbackAdminPage() {
               )}
             >
               {t.label}
-              {t.key === "NEW" && (summary?.newCount ?? 0) > 0 && (
+              {t.key === "REVIEW" && (summary?.reviewCount ?? 0) > 0 && (
                 <span className="ml-1.5 rounded-full bg-warning px-1.5 py-0.5 text-[10px] text-white">
-                  {summary?.newCount}
+                  {summary?.reviewCount}
                 </span>
               )}
             </button>
@@ -321,15 +316,13 @@ export default function FeedbackAdminPage() {
                   <th className="whitespace-nowrap border-r border-border/50 px-3 py-2.5">Food &amp; Rating</th>
                   <th className="border-r border-border/50 px-3 py-2.5">Subject &amp; Message</th>
                   <th className="whitespace-nowrap border-r border-border/50 px-3 py-2.5">Document</th>
-                  <th className="whitespace-nowrap border-r border-border/50 px-3 py-2.5">Status</th>
-                  <th className="whitespace-nowrap px-3 py-2.5 text-right">Actions</th>
+                  <th className="whitespace-nowrap px-3 py-2.5">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {items.map((row, idx) => {
                   const cat = CATEGORY_META[row.category];
                   const st = STATUS_META[row.status];
-                  const resolved = row.status === "SOLVED" || row.status === "CLOSED";
                   return (
                     <tr
                       key={row.id}
@@ -393,7 +386,7 @@ export default function FeedbackAdminPage() {
                         )}
                       </td>
                       <td
-                        className="whitespace-nowrap border-r border-border/40 px-3 py-2"
+                        className="whitespace-nowrap px-3 py-2"
                         onClick={(e) => e.stopPropagation()}
                       >
                         <select
@@ -408,38 +401,9 @@ export default function FeedbackAdminPage() {
                             st.className,
                           )}
                         >
-                          <option value="NEW">New</option>
-                          <option value="IN_REVIEW">In Review</option>
+                          <option value="REVIEW">Review</option>
                           <option value="SOLVED">Solved</option>
-                          <option value="CLOSED">Closed</option>
                         </select>
-                      </td>
-                      <td
-                        className="whitespace-nowrap px-3 py-2 text-right"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <div className="inline-flex items-center justify-end gap-1">
-                          {!resolved && (
-                            <Button
-                              type="button"
-                              size="xs"
-                              disabled={updateStatus.isPending}
-                              onClick={() => quickStatusChange(row, "SOLVED")}
-                            >
-                              <CheckCircle2 className="mr-1 h-3 w-3" />
-                              Mark Solved
-                            </Button>
-                          )}
-                          <Button
-                            type="button"
-                            size="xs"
-                            variant="outline"
-                            onClick={() => openDetail(row)}
-                            title="Open full details & admin note"
-                          >
-                            <Eye className="h-3.5 w-3.5" />
-                          </Button>
-                        </div>
                       </td>
                     </tr>
                   );
@@ -534,10 +498,8 @@ export default function FeedbackAdminPage() {
                       onChange={(e) => setModalStatus(e.target.value as FeedbackStatusDto)}
                       className="h-10 rounded-lg border border-input bg-background px-3 text-sm"
                     >
-                      <option value="NEW">New</option>
-                      <option value="IN_REVIEW">In Review</option>
+                      <option value="REVIEW">Review</option>
                       <option value="SOLVED">Solved</option>
-                      <option value="CLOSED">Closed</option>
                     </select>
                   </div>
                   <div className="flex items-end">

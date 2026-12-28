@@ -55,7 +55,7 @@ export default function HomePage() {
             </div>
           </div>
           <p className="mt-2 text-xs text-muted-foreground sm:text-sm">
-            Road No 123, Dhaka · Dine-in &amp; Takeaway · Self-Order, POS &amp; Kitchen Management
+            Rd no. 324 Dhaka · Dine-in &amp; Takeaway · Self-Order, POS &amp; Kitchen Management
           </p>
         </header>
 

@@ -11,6 +11,7 @@ import {
 import { ApiTags } from '@nestjs/swagger';
 import {
   kotItemStatusUpdateSchema,
+  kotPrepTimerSchema,
   rejectKotSchema,
   rejectOrderSchema,
   setPrioritySchema,
@@ -161,6 +162,20 @@ export class KdsController {
     await this.branchAccess.assertAccess(user.restaurantId, branchId);
     const { isPriority } = body as { isPriority: boolean };
     return this.kdsService.setPriority(branchId, id, isPriority);
+  }
+
+  @Auth('kds.manage')
+  @Patch('tickets/:id/timer')
+  @UsePipes(new ZodValidationPipe(kotPrepTimerSchema))
+  async setPrepTimer(
+    @CurrentUser() user: SessionUser,
+    @Query('branchId') branchId: string,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    await this.branchAccess.assertAccess(user.restaurantId, branchId);
+    const { prepMinutes } = body as { prepMinutes: number };
+    return this.kdsService.setPrepTimer(branchId, id, prepMinutes);
   }
 
   // First print of a ticket (409 ALREADY_PRINTED if it already went out).

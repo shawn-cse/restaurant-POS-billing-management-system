@@ -8,12 +8,7 @@ export const FEEDBACK_CATEGORIES = [
 ] as const;
 export type FeedbackCategoryDto = (typeof FEEDBACK_CATEGORIES)[number];
 
-export const FEEDBACK_STATUSES = [
-  "NEW",
-  "IN_REVIEW",
-  "SOLVED",
-  "CLOSED",
-] as const;
+export const FEEDBACK_STATUSES = ["REVIEW", "SOLVED"] as const;
 export type FeedbackStatusDto = (typeof FEEDBACK_STATUSES)[number];
 
 export const createFeedbackSchema = z.object({
@@ -25,9 +20,9 @@ export const createFeedbackSchema = z.object({
     .min(3, "Please enter a valid phone number")
     .max(30)
     .regex(/^[+0-9 ()-]+$/, "Phone number must contain digits only"),
-  category: z.enum(FEEDBACK_CATEGORIES).default("FEEDBACK"),
-  subject: z.string().trim().min(2, "Please enter a subject").max(140),
-  message: z.string().trim().min(3, "Please write your message").max(2000),
+  category: z.enum(FEEDBACK_CATEGORIES).default("FOOD_FEEDBACK"),
+  subject: z.string().trim().max(140).optional(),
+  message: z.string().trim().min(2, "Please write a comment or details").max(2000),
   rating: z.coerce.number().int().min(1).max(5).nullable().optional(),
   foodItemName: z.string().trim().max(120).nullable().optional(),
   attachmentUrl: z

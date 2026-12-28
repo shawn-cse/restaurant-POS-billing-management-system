@@ -1,19 +1,17 @@
 "use client";
 
-import { Download, Gift, Star } from "lucide-react";
+import { Download } from "lucide-react";
 import { useState } from "react";
 import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useBranch } from "@/hooks/use-branch";
 import {
   useAudience,
   useCampaigns,
   useCoupons,
-  useLoyalty,
   useMarketingActions,
   usePromotions,
 } from "@/hooks/use-marketing";
@@ -23,7 +21,7 @@ import { cn } from "@/lib/utils";
 
 const errMsg = (e: unknown) => (e instanceof ApiError ? e.message : "Something went wrong");
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const TABS = ["coupons", "happy hour", "campaigns", "loyalty & rewards"] as const;
+const TABS = ["coupons", "happy hour", "campaigns"] as const;
 type Tab = (typeof TABS)[number];
 const discountText = (kind: string, value: string) => (kind === "PERCENT" ? `${Number(value)}% off` : `${formatCurrency(value)} off`);
 
@@ -308,158 +306,6 @@ function Campaigns({ branchId }: { branchId: string | null }) {
   );
 }
 
-function Loyalty({ branchId }: { branchId: string | null }) {
-  const { data, isLoading } = useLoyalty(branchId);
-  const { updateLoyalty } = useMarketingActions(branchId);
-  const [draft, setDraft] = useState<{
-    earnPerCurrency?: string;
-    pointValue?: string;
-    referralEnabled?: boolean;
-    sharerPts?: string;
-    referredPts?: string;
-    minPurchase?: string;
-  }>({});
-
-  if (isLoading) return <Skeleton className="h-48" />;
-
-  const earnPerCurrency = draft.earnPerCurrency ?? String(data?.config.loyaltyEarnPerCurrency ?? 100);
-  const pointValue = draft.pointValue ?? String(data?.config.loyaltyPointValue ?? 1);
-  const referralEnabled = draft.referralEnabled ?? (data?.config.referralEnabled ?? true);
-  const sharerPts = draft.sharerPts ?? String(data?.config.referralSharerPoints ?? 50);
-  const referredPts = draft.referredPts ?? String(data?.config.referralReferredPoints ?? 25);
-  const minPurchase = draft.minPurchase ?? String(data?.config.referralMinPurchase ?? 200);
-
-  const save = () => {
-    updateLoyalty.mutate(
-      {
-        loyaltyEarnPerCurrency: Math.max(1, Number(earnPerCurrency) || 100),
-        loyaltyPointValue: Math.max(0.01, Number(pointValue) || 1),
-        referralEnabled,
-        referralSharerPoints: Math.max(0, Number(sharerPts) || 0),
-        referralReferredPoints: Math.max(0, Number(referredPts) || 0),
-        referralMinPurchase: Math.max(0, Number(minPurchase) || 0),
-      },
-      {
-        onSuccess: () => {
-          setDraft({});
-          toast.success("Loyalty & referral settings updated");
-        },
-        onError: (e) => toast.error(errMsg(e)),
-      },
-    );
-  };
-
-  return (
-    <div className="flex flex-col gap-5">
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Card className="p-4">
-          <p className="text-xs text-muted-foreground">Outstanding points</p>
-          <p className="mt-1 flex items-center gap-1.5 text-2xl font-semibold">
-            <Star className="h-5 w-5 text-primary" /> {data?.totalPointsOutstanding ?? 0} pts
-          </p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-xs text-muted-foreground">Active loyalty members</p>
-          <p className="mt-1 text-2xl font-semibold">{data?.customers.length ?? 0}</p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-xs text-muted-foreground">Point redemption rate</p>
-          <p className="mt-1 text-2xl font-semibold">
-            1 pt = {formatCurrency(data?.config.loyaltyPointValue ?? 1)}
-          </p>
-        </Card>
-      </div>
-
-      <Card className="flex flex-col gap-4 p-5">
-        <div>
-          <h2 className="text-base font-semibold">Loyalty & Referral Rules</h2>
-          <p className="text-xs text-muted-foreground">
-            Customers earn points automatically on paid orders identified by their phone number and can redeem them at checkout.
-          </p>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="earn-rate">Spend per 1 point ({data?.config.currency ?? "BDT"})</Label>
-            <Input id="earn-rate" type="number" min="1" value={earnPerCurrency} onChange={(e) => setDraft({ ...draft, earnPerCurrency: e.target.value })} />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="pt-val">Value of 1 point ({data?.config.currency ?? "BDT"})</Label>
-            <Input id="pt-val" type="number" step="0.1" min="0.01" value={pointValue} onChange={(e) => setDraft({ ...draft, pointValue: e.target.value })} />
-          </div>
-          <div className="flex items-end pb-2">
-            <label className="flex cursor-pointer items-center gap-2 text-sm">
-              <input type="checkbox" checked={referralEnabled} onChange={(e) => setDraft({ ...draft, referralEnabled: e.target.checked })} className="h-4 w-4" />
-              Referral program enabled
-            </label>
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="ref-sharer">Referrer bonus points</Label>
-            <Input id="ref-sharer" type="number" min="0" value={sharerPts} onChange={(e) => setDraft({ ...draft, sharerPts: e.target.value })} />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="ref-guest">Referred guest bonus points</Label>
-            <Input id="ref-guest" type="number" min="0" value={referredPts} onChange={(e) => setDraft({ ...draft, referredPts: e.target.value })} />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="ref-min">Referral min purchase ({data?.config.currency ?? "BDT"})</Label>
-            <Input id="ref-min" type="number" min="0" value={minPurchase} onChange={(e) => setDraft({ ...draft, minPurchase: e.target.value })} />
-          </div>
-        </div>
-        <div className="flex justify-end">
-          <Button onClick={save} disabled={updateLoyalty.isPending}>
-            {updateLoyalty.isPending ? "Saving…" : "Save loyalty rules"}
-          </Button>
-        </div>
-      </Card>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card className="flex flex-col divide-y divide-border p-4">
-          <h3 className="pb-3 text-sm font-semibold">Top Customer Point Balances</h3>
-          {data && data.customers.length > 0 ? (
-            data.customers.slice(0, 12).map((c) => (
-              <div key={c.id} className="flex items-center justify-between py-2.5 text-sm">
-                <div>
-                  <p className="font-medium text-foreground">{c.name ?? "Unnamed"}</p>
-                  <p className="text-xs text-muted-foreground">{c.phone ?? "No phone"} · {c._count.orders} orders</p>
-                </div>
-                <span className="inline-flex items-center gap-1 font-semibold text-primary">
-                  <Gift className="h-3.5 w-3.5" /> {c.loyaltyPoints} pts
-                  <span className="text-xs font-normal text-muted-foreground">
-                    (≈ {formatCurrency(c.loyaltyPoints * (Number(data?.config.loyaltyPointValue ?? 1)))})
-                  </span>
-                </span>
-              </div>
-            ))
-          ) : (
-            <p className="py-6 text-center text-sm text-muted-foreground">No customer loyalty balances yet.</p>
-          )}
-        </Card>
-
-        <Card className="flex flex-col divide-y divide-border p-4">
-          <h3 className="pb-3 text-sm font-semibold">Recent Points Activity</h3>
-          {data && data.ledger.length > 0 ? (
-            data.ledger.slice(0, 12).map((entry) => (
-              <div key={entry.id} className="flex items-center justify-between py-2.5 text-sm">
-                <div>
-                  <p className="font-medium text-foreground">
-                    {entry.customer?.name ?? entry.customer?.phone ?? "Customer"}
-                  </p>
-                  <p className="text-xs text-muted-foreground">{entry.reason}</p>
-                </div>
-                <span className={cn("font-semibold tabular-nums", entry.points >= 0 ? "text-success" : "text-warning")}>
-                  {entry.points >= 0 ? `+${entry.points}` : entry.points} pts
-                </span>
-              </div>
-            ))
-          ) : (
-            <p className="py-6 text-center text-sm text-muted-foreground">No points earned or redeemed yet.</p>
-          )}
-        </Card>
-      </div>
-    </div>
-  );
-}
-
 export default function MarketingPage() {
   const { branchId } = useBranch();
   const [tab, setTab] = useState<Tab>("coupons");
@@ -467,7 +313,7 @@ export default function MarketingPage() {
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-[32px] font-semibold tracking-tight text-foreground">Marketing</h1>
-        <p className="text-sm text-muted-foreground">Coupons, happy hours, campaigns and loyalty points</p>
+        <p className="text-sm text-muted-foreground">Coupons, happy hours and campaigns</p>
       </div>
       <div className="flex flex-wrap gap-2">
         {TABS.map((t) => (
@@ -479,7 +325,6 @@ export default function MarketingPage() {
       {tab === "coupons" && <Coupons branchId={branchId} />}
       {tab === "happy hour" && <HappyHour branchId={branchId} />}
       {tab === "campaigns" && <Campaigns branchId={branchId} />}
-      {tab === "loyalty & rewards" && <Loyalty branchId={branchId} />}
     </div>
   );
 }

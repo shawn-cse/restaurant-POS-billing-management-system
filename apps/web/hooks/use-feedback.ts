@@ -29,10 +29,8 @@ export interface FeedbackListResponse {
   items: FeedbackEntry[];
   summary: {
     total: number;
-    newCount: number;
-    inReviewCount: number;
+    reviewCount: number;
     solvedCount: number;
-    closedCount: number;
     complaintsCount: number;
     ratedCount: number;
     avgRating: number | null;

@@ -16,6 +16,8 @@ export interface KotTicket {
   isPriority: boolean;
   printedCount: number;
   lastPrintError: string | null;
+  prepMinutes?: number | null;
+  estimatedReadyAt?: string | null;
   createdAt: string;
   station: { id: string; name: string } | null;
   order: {
@@ -229,6 +231,15 @@ export function useSetKotPriority(branchId: string | null) {
         return null;
       }
     },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["kds", "tickets", branchId] }),
+  });
+}
+
+export function useSetKotPrepTimer(branchId: string | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, prepMinutes }: { id: string; prepMinutes: number }) =>
+      api.patch(`/kds/tickets/${id}/timer?branchId=${branchId}`, { prepMinutes }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["kds", "tickets", branchId] }),
   });
 }

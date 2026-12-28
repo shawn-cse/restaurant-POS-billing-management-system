@@ -177,7 +177,7 @@ export const sslcommerzAdapter: PaymentGatewayAdapter = {
       ['product_profile', 'non-physical-goods'],
       ['cus_name', (i.customer?.name || 'Guest').slice(0, 50)],
       ['cus_email', (i.customer?.email || 'guest@urbanbite.local').slice(0, 50)],
-      ['cus_add1', 'Road No 123, Dhaka'],
+      ['cus_add1', 'Rd no. 324 Dhaka'],
       ['cus_city', 'Dhaka'],
       ['cus_postcode', '1200'],
       ['cus_country', 'Bangladesh'],

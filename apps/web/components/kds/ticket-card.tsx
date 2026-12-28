@@ -1,19 +1,18 @@
 "use client";
 
 import { ApiError } from "@/lib/api";
-import { CloudOff, Flame, Globe, Printer, Star, Timer, X } from "lucide-react";
+import { CloudOff, Flame, Globe, Printer, Star, Timer } from "lucide-react";
 import { useEffect, useState } from "react";
 import { StatusNote, useNoteToast } from "@/components/ui/status-note";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { ContactDetailsDialog } from "@/components/contact-details-dialog";
-import { ReasonDialog } from "@/components/orders/reason-dialog";
 import { useCallBuzzer } from "@/hooks/use-paging";
-import { hasPermission, useCurrentUser } from "@/hooks/use-auth";
 import {
   NEXT_STATUS,
-  useRejectKot,
   useReprintKot,
+  useSetKotPrepTimer,
   useSetKotPriority,
   useUpdateKotStatus,
   type KotTicket,
@@ -21,13 +20,11 @@ import {
 import { cn } from "@/lib/utils";
 
 const STATUS_LABEL: Record<string, string> = {
-  NEW: "Accept",
+  NEW: "Accept & Start",
   ACCEPTED: "Start preparing",
   PREPARING: "Mark ready",
   READY: "Mark served",
 };
-
-const REJECT_REASONS = ["Out of stock", "Item unavailable", "Kitchen too busy", "Equipment problem"];
 
 // A ticket this young is new enough to draw the eye (and it stops on its own).
 const FRESH_MINUTES = 2;
@@ -56,22 +53,15 @@ export function TicketCard({ ticket, branchId }: { ticket: KotTicket; branchId: 
   const elapsed = useElapsedMinutes(ticket.createdAt);
   const updateStatus = useUpdateKotStatus(branchId);
   const setPriority = useSetKotPriority(branchId);
+  const setPrepTimer = useSetKotPrepTimer(branchId);
   const reprint = useReprintKot(branchId);
   const { note, clear: clearNote, toast } = useNoteToast();
   const nextStatus = NEXT_STATUS[ticket.status];
   const isLate = elapsed >= 15;
   const isFresh = ticket.status === "NEW" && elapsed < FRESH_MINUTES;
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const [rejectOpen, setRejectOpen] = useState(false);
-  const reject = useRejectKot(branchId);
+  const [customMins, setCustomMins] = useState(() => String(ticket.prepMinutes ?? 15));
   const callBuzzer = useCallBuzzer(branchId);
-  const { data: me } = useCurrentUser();
-  // Rejecting before cooking starts is for anyone on the kitchen screen; food
-  // already on the stove is a manager's call (the server enforces the same).
-  const started = ticket.status === "PREPARING";
-  const canReject =
-    (ticket.status === "NEW" || ticket.status === "ACCEPTED" || started) &&
-    (!started || hasPermission(me?.user, "orders.cancel"));
 
   return (
     <Card
@@ -82,23 +72,6 @@ export function TicketCard({ ticket, branchId }: { ticket: KotTicket; branchId: 
       )}
     >
       <StatusNote note={note} onClear={clearNote} />
-      <ReasonDialog
-        open={rejectOpen}
-        onOpenChange={setRejectOpen}
-        title={`Reject ticket for order #${ticket.order.orderNumber}?`}
-        description={
-          ticket.order.table
-            ? `Table ${ticket.order.table.number} will be told the kitchen cannot make this. The ticket stays on record with your name and reason.`
-            : "The guest will be told the kitchen cannot make this. The ticket stays on record with your name and reason."
-        }
-        warning={started ? "This ticket is already being prepared. Rejecting it means the food in progress is wasted." : undefined}
-        reasons={REJECT_REASONS}
-        confirmLabel="Reject ticket"
-        keepLabel="Keep ticket"
-        onSubmit={(reason) =>
-          reject.mutateAsync({ id: ticket.id, reason, confirmStarted: started ? true : undefined })
-        }
-      />
       <ContactDetailsDialog
         open={detailsOpen}
         onOpenChange={setDetailsOpen}
@@ -229,18 +202,79 @@ export function TicketCard({ ticket, branchId }: { ticket: KotTicket; branchId: 
             {updateStatus.isPending ? "Updating…" : STATUS_LABEL[ticket.status]}
           </Button>
         )}
-        <div className="flex items-center gap-2">
-        {canReject && (
-          <Button
-            variant="destructive"
-            className="h-12 min-w-0 flex-1 px-4"
-            onClick={() => setRejectOpen(true)}
-            aria-label={`Reject ticket for order ${ticket.order.orderNumber}`}
-          >
-            <X className="h-5 w-5" aria-hidden />
-            Reject
-          </Button>
+        {(ticket.status === "NEW" || ticket.status === "ACCEPTED" || ticket.status === "PREPARING") && (
+          <div className="flex flex-col gap-1.5 rounded-lg border border-border bg-secondary/40 p-2.5 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-1 font-medium text-foreground">
+                <Timer className="h-3.5 w-3.5 text-primary" />
+                Prep Timer (shown on Display)
+              </span>
+              {ticket.prepMinutes ? (
+                <span className="rounded bg-primary/15 px-1.5 py-0.5 font-semibold tabular-nums text-primary">
+                  {ticket.prepMinutes}m
+                </span>
+              ) : null}
+            </div>
+            <div className="flex flex-wrap items-center gap-1">
+              {[10, 15, 20, 30].map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  disabled={setPrepTimer.isPending}
+                  onClick={() => {
+                    setCustomMins(String(m));
+                    setPrepTimer.mutate(
+                      { id: ticket.id, prepMinutes: m },
+                      {
+                        onSuccess: () => toast.success(`Prep timer set to ${m} min`),
+                        onError: (err) =>
+                          toast.error(err instanceof ApiError ? err.message : "Could not update timer"),
+                      },
+                    );
+                  }}
+                  className={cn(
+                    "rounded-md border px-2 py-1 text-[11px] font-medium tabular-nums transition-colors",
+                    ticket.prepMinutes === m
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border bg-background text-foreground hover:bg-secondary",
+                  )}
+                >
+                  {m}m
+                </button>
+              ))}
+              <Input
+                type="number"
+                min="1"
+                max="180"
+                aria-label="Custom prep minutes"
+                value={customMins}
+                onChange={(e) => setCustomMins(e.target.value)}
+                className="h-7 w-14 px-1.5 text-center text-xs tabular-nums"
+              />
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                disabled={setPrepTimer.isPending}
+                onClick={() => {
+                  const val = Math.max(1, Math.min(180, Math.round(Number(customMins) || 15)));
+                  setCustomMins(String(val));
+                  setPrepTimer.mutate(
+                    { id: ticket.id, prepMinutes: val },
+                    {
+                      onSuccess: () => toast.success(`Prep timer set to ${val} min`),
+                      onError: (err) =>
+                        toast.error(err instanceof ApiError ? err.message : "Could not update timer"),
+                    },
+                  );
+                }}
+              >
+                Set
+              </Button>
+            </div>
+          </div>
         )}
+        <div className="flex items-center gap-2">
         <Button
           variant="outline"
           size="icon"

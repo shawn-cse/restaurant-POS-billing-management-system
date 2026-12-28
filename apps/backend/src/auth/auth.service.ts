@@ -385,8 +385,8 @@ export class AuthService {
         create: {
           id: 'demo-branch',
           restaurantId: restaurant.id,
-          name: 'Main Branch',
-          address: 'Road No 123, Dhaka',
+          name: 'Dhaka',
+          address: 'Rd no. 324 Dhaka',
         },
       });
 

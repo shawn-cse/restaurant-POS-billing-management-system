@@ -88,7 +88,7 @@ export default function LoginPage() {
                 <ArrowLeft className="h-3.5 w-3.5" />
                 Back to Home
               </Link>
-              <span className="text-xs text-muted-foreground">Road No 123, Dhaka</span>
+              <span className="text-xs text-muted-foreground">Rd no. 324 Dhaka</span>
             </div>
 
             <div className="mt-5 flex items-center gap-3">

@@ -1,6 +1,6 @@
 "use client";
 
-import { Gift, Pencil, Phone, ShoppingBag, Star, Trash2 } from "lucide-react";
+import { Gift, Pencil, Phone, ShoppingBag, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "@/lib/toast";
@@ -89,10 +89,6 @@ export default function CustomersPage() {
                     {c._count.orders} {c._count.orders === 1 ? "order" : "orders"}
                   </span>
                 )}
-                <span className="flex items-center gap-1 font-medium text-foreground">
-                  <Star className="h-3.5 w-3.5 text-primary" />
-                  {c.loyaltyPoints} pts <span className="text-muted-foreground">(≈ Tk. {c.loyaltyPoints})</span>
-                </span>
                 {Number(c.walletBalance) > 0 && (
                   <span className="flex items-center gap-1">
                     <Gift className="h-3.5 w-3.5" />Tk. {c.walletBalance}
@@ -129,7 +125,7 @@ export default function CustomersPage() {
           <div className="flex flex-col items-center gap-2 py-16 text-center">
             <p className="text-sm font-medium text-foreground">No customers yet</p>
             <p className="text-sm text-muted-foreground">
-              Add a profile to start tracking loyalty and order history.
+              Add a profile or place a phone-linked order to track customer history.
             </p>
           </div>
         )}

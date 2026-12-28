@@ -67,7 +67,7 @@ export function GuestCodesPanel({ branchId, floors }: { branchId: string | null;
             const s = sessions.find((x) => x.tableId === t.id);
             return (
               <li key={t.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-border px-3 py-2">
-                <span className="min-w-0 text-sm"><b>Table {t.number}</b><span className="block text-xs text-muted-foreground">{s ? (s.locked ? "Locked after wrong codes" : `Open until ${new Date(s.expiresAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`) : "Closed"}</span></span>
+                <span className="min-w-0 text-sm"><b>Table {t.number}</b><span className="block text-xs text-muted-foreground">{s ? (s.locked ? "Locked after wrong codes" : `Open until ${new Date(s.expiresAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", hour12: true })}`) : "Closed"}</span></span>
                 <span className="flex flex-wrap gap-1.5">
                   <Button size="sm" className="h-10" disabled={act.open.isPending} onClick={() => open(t.id, t.number)}>{s ? "Restart" : "Open table"}</Button>
                   {s && <Button size="sm" variant="outline" className="h-10" onClick={() => setShown({ tableId: t.id, table: t.number, code: null, expiresAt: s.expiresAt })}>Show QR</Button>}
@@ -82,7 +82,7 @@ export function GuestCodesPanel({ branchId, floors }: { branchId: string | null;
         <DialogContent className="sm:max-w-sm">
           <DialogHeader><DialogTitle>Table {shown?.table} is open</DialogTitle><DialogDescription>Let guests scan this QR. Nobody needs to be told a code.</DialogDescription></DialogHeader>
           {shown && <JoinQr branchId={branchId} tableId={shown.tableId} />}
-          <p className="text-center text-xs text-muted-foreground">Open until {shown ? new Date(shown.expiresAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""}. Paying the bill or closing the table stops every guest phone from ordering.</p>
+          <p className="text-center text-xs text-muted-foreground">Open until {shown ? new Date(shown.expiresAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", hour12: true }) : ""}. Paying the bill or closing the table stops every guest phone from ordering.</p>
           {shown?.code && <p className="text-center text-xs text-muted-foreground">Fallback if a phone cannot scan: code <b className="font-mono tracking-widest" aria-label={`Code ${shown.code.split("").join(" ")}`}>{shown.code}</b> (shown only now).</p>}
           <DialogFooter><Button className="h-11 w-full" onClick={() => setShown(null)}>Done</Button></DialogFooter>
         </DialogContent>

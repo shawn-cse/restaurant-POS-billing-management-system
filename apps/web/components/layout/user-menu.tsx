@@ -1,8 +1,7 @@
 "use client";
 
 import type { SessionUser } from "@urbanbite/types";
-import { LogOut, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -13,7 +12,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { DeleteAccountDialog } from "@/components/layout/delete-account-dialog";
 import { useLogout } from "@/hooks/use-auth";
 
 function initials(name?: string) {
@@ -29,7 +27,6 @@ function initials(name?: string) {
 export function UserMenu({ user }: { user?: SessionUser }) {
   const logout = useLogout();
   const router = useRouter();
-  const [deleting, setDeleting] = useState(false);
 
   return (
     <div className="flex items-center gap-2">
@@ -54,13 +51,8 @@ export function UserMenu({ user }: { user?: SessionUser }) {
             <LogOut className="h-4 w-4" />
             Sign out
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => setDeleting(true)} className="text-destructive">
-            <Trash2 className="h-4 w-4" />
-            Delete my account
-          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <DeleteAccountDialog open={deleting} onOpenChange={setDeleting} />
     </div>
   );
 }

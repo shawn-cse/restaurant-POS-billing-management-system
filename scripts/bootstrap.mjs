@@ -153,10 +153,6 @@ if (needsPrismaGenerate) {
   }
 }
 if (needsPrismaDeploy) {
-  execSync('pnpm --filter @urbanbite/backend prisma:deploy', {
-    cwd: root,
-    stdio: 'inherit',
-  });
   execSync('pnpm --filter @urbanbite/backend exec prisma db push --skip-generate', {
     cwd: root,
     stdio: 'inherit',

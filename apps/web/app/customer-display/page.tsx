@@ -42,13 +42,33 @@ function Router() {
 
 // ---- the live order, payment and thank-you pictures (shared) --------------------------------------
 
+interface DisplayBoardOrder {
+  orderNumber: string;
+  type: string;
+  tableName: string | null;
+  customerName?: string | null;
+  prepMinutes?: number | null;
+  estimatedReadyAt?: string | null;
+}
+
 interface DisplayBoard {
   restaurantName: string;
   branchName: string;
   address: string;
   currency: string;
-  preparing: { orderNumber: string; type: string; tableName: string | null }[];
-  ready: { orderNumber: string; type: string; tableName: string | null }[];
+  preparing: DisplayBoardOrder[];
+  ready: DisplayBoardOrder[];
+}
+
+function remainingPrepLabel(o: DisplayBoardOrder, nowMs: number): string | null {
+  if (o.estimatedReadyAt) {
+    const mins = Math.max(1, Math.ceil((new Date(o.estimatedReadyAt).getTime() - nowMs) / 60_000));
+    return `~${mins} min`;
+  }
+  if (o.prepMinutes && o.prepMinutes > 0) {
+    return `${o.prepMinutes} min`;
+  }
+  return null;
 }
 
 function useDisplayBoard(enabled: boolean) {
@@ -90,6 +110,11 @@ function Welcome({
   board: DisplayBoard | null;
   connectionState?: "connecting" | "live" | "offline";
 }) {
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), 15_000);
+    return () => clearInterval(id);
+  }, []);
   const origin = useSyncExternalStore(
     () => () => {},
     () => window.location.origin,
@@ -105,7 +130,7 @@ function Welcome({
             {board?.restaurantName ?? "UrbanBite"}
           </h1>
           <span className="text-sm text-muted-foreground">
-            {board?.address ?? "Road No 123, Dhaka"}
+            {board?.address ?? "Rd no. 324 Dhaka"}
           </span>
           <span
             className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${
@@ -158,19 +183,34 @@ function Welcome({
           </div>
           {board && board.preparing.length > 0 ? (
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              {board.preparing.map((o) => (
-                <div
-                  key={o.orderNumber}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-border bg-secondary/40 px-3.5 py-2.5"
-                >
-                  <span className="whitespace-nowrap text-base font-bold tabular-nums text-foreground">
-                    #{o.orderNumber}
-                  </span>
-                  <span className="truncate text-xs font-medium text-muted-foreground">
-                    {o.tableName ?? o.type.replaceAll("_", " ")}
-                  </span>
-                </div>
-              ))}
+              {board.preparing.map((o) => {
+                const eta = remainingPrepLabel(o, nowMs);
+                return (
+                  <div
+                    key={o.orderNumber}
+                    className="flex flex-col gap-1 rounded-xl border border-border bg-secondary/40 px-3.5 py-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="whitespace-nowrap text-base font-bold tabular-nums text-foreground">
+                        #{o.orderNumber}
+                      </span>
+                      {eta && (
+                        <span className="rounded-full bg-warning/15 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-warning">
+                          {eta}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                      <span className="truncate font-medium">
+                        {o.customerName || "Guest"}
+                      </span>
+                      <span className="shrink-0">
+                        {o.tableName ?? o.type.replaceAll("_", " ")}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           ) : (
             <p className="m-auto text-sm text-muted-foreground">No orders currently preparing</p>
@@ -189,14 +229,24 @@ function Welcome({
               {board.ready.map((o) => (
                 <div
                   key={o.orderNumber}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-success/40 bg-success/15 px-3.5 py-2.5"
+                  className="flex flex-col gap-1 rounded-xl border border-success/40 bg-success/15 px-3.5 py-2.5"
                 >
-                  <span className="whitespace-nowrap text-base font-bold tabular-nums text-success">
-                    #{o.orderNumber}
-                  </span>
-                  <span className="truncate text-xs font-medium text-foreground/80">
-                    {o.tableName ?? o.type.replaceAll("_", " ")}
-                  </span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="whitespace-nowrap text-base font-bold tabular-nums text-success">
+                      #{o.orderNumber}
+                    </span>
+                    <span className="rounded-full bg-success/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-success">
+                      Ready
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-xs text-foreground/80">
+                    <span className="truncate font-medium">
+                      {o.customerName || "Guest"}
+                    </span>
+                    <span className="shrink-0">
+                      {o.tableName ?? o.type.replaceAll("_", " ")}
+                    </span>
+                  </div>
                 </div>
               ))}
             </div>

@@ -281,11 +281,6 @@ export function CheckoutPanel({
             Change due {formatCurrency(settlement.changeDue)}
           </p>
         )}
-        {Number(completed.loyaltyDiscountAmount) > 0 && (
-          <p className="text-xs text-muted-foreground">
-            {completed.loyaltyPointsRedeemed} points redeemed
-          </p>
-        )}
         <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
           <Button
             variant="outline"
@@ -499,44 +494,6 @@ export function CheckoutPanel({
           />
         </div>
       </div>
-
-      {customer && customer.loyaltyPoints > 0 && !locked && (
-        <div className="flex flex-col gap-2 rounded-lg border border-border bg-secondary/30 p-3">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <Label htmlFor="points" className="text-xs font-semibold">
-                Redeem Loyalty Points (1 pt = Tk. 1)
-              </Label>
-              <p className="text-[11px] text-muted-foreground">
-                Available: {customer.loyaltyPoints} pts ({formatCurrency(customer.loyaltyPoints)} value)
-              </p>
-            </div>
-            <button
-              type="button"
-              className="rounded-md border border-primary/40 bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary hover:bg-primary/20"
-              onClick={() =>
-                setPointsToRedeem(String(Math.min(customer.loyaltyPoints, Math.floor(bill?.totalDue ?? 0))))
-              }
-            >
-              Convert Max
-            </button>
-          </div>
-          <Input
-            id="points"
-            type="number"
-            min="0"
-            max={customer.loyaltyPoints}
-            className="h-10"
-            value={pointsToRedeem}
-            onChange={(e) => setPointsToRedeem(e.target.value)}
-          />
-          {Number(pointsToRedeem) > 0 && (
-            <p className="text-xs font-medium text-success">
-              Converting {Math.floor(Number(pointsToRedeem))} points = {formatCurrency(Math.floor(Number(pointsToRedeem)))} discount on this bill
-            </p>
-          )}
-        </div>
-      )}
 
       {canDiscount && !locked && (
         <div className="flex flex-col gap-2">

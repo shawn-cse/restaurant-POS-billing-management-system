@@ -44,11 +44,19 @@ export class FeedbackService {
   async createPublic(dto: CreateFeedbackDto) {
     const branch = await this.resolveBranch(dto.branchId);
     const cleanName = cleanComment(dto.customerName) ?? dto.customerName.trim();
-    const cleanSubject = cleanComment(dto.subject) ?? dto.subject.trim();
-    const cleanMessage = cleanComment(dto.message) ?? dto.message.trim();
     const cleanFood = dto.foodItemName
       ? cleanComment(dto.foodItemName)
       : null;
+    const defaultSubject =
+      dto.category === 'FOOD_FEEDBACK'
+        ? cleanFood
+          ? `Food Rating: ${cleanFood}`
+          : 'Food Feedback'
+        : dto.category === 'RATING'
+          ? 'Customer Rating'
+          : 'Customer Feedback';
+    const cleanSubject = cleanComment(dto.subject) ?? defaultSubject;
+    const cleanMessage = cleanComment(dto.message) ?? dto.message.trim();
 
     const customer = await upsertCustomerByPhone(this.prisma, branch.id, {
       phone: dto.phone,
@@ -68,7 +76,7 @@ export class FeedbackService {
         foodItemName: cleanFood,
         attachmentUrl: dto.attachmentUrl ?? null,
         attachmentName: dto.attachmentName ?? null,
-        status: 'NEW',
+        status: 'REVIEW',
       },
     });
 
@@ -146,10 +154,8 @@ export class FeedbackService {
       items,
       summary: {
         total: allBranchRows.length,
-        newCount: allBranchRows.filter((r) => r.status === 'NEW').length,
-        inReviewCount: allBranchRows.filter((r) => r.status === 'IN_REVIEW').length,
+        reviewCount: allBranchRows.filter((r) => r.status === 'REVIEW').length,
         solvedCount: allBranchRows.filter((r) => r.status === 'SOLVED').length,
-        closedCount: allBranchRows.filter((r) => r.status === 'CLOSED').length,
         complaintsCount: allBranchRows.filter((r) => r.category === 'COMPLAINT').length,
         ratedCount: rated.length,
         avgRating,
@@ -171,7 +177,7 @@ export class FeedbackService {
     }
 
     const nextStatus = dto.status ?? existing.status;
-    const isResolved = nextStatus === 'SOLVED' || nextStatus === 'CLOSED';
+    const isResolved = nextStatus === 'SOLVED';
 
     return this.prisma.customerFeedback.update({
       where: { id },

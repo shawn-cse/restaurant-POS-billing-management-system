@@ -2430,15 +2430,25 @@ export class OrdersService {
     branchId: string,
     tx: Prisma.TransactionClient,
   ): Promise<string> {
-    const datePart = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-    const latest = await tx.order.findFirst({
-      where: { branchId, orderNumber: { startsWith: `${datePart}-` } },
-      orderBy: { orderNumber: 'desc' },
-      select: { orderNumber: true },
-    });
-    const last = latest ? Number(latest.orderNumber.split('-')[1]) : 0;
-    const next = (Number.isFinite(last) ? last : 0) + 1;
-    return `${datePart}-${String(next).padStart(4, '0')}`;
+    const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+    const digits = '23456789';
+    const pick = (pool: string) =>
+      pool[Math.floor(Math.random() * pool.length)];
+    for (let attempt = 0; attempt < 25; attempt++) {
+      const code =
+        pick(letters) +
+        pick(digits) +
+        pick(letters) +
+        pick(digits) +
+        pick(letters) +
+        pick(digits);
+      const exists = await tx.order.findFirst({
+        where: { branchId, orderNumber: code },
+        select: { id: true },
+      });
+      if (!exists) return code;
+    }
+    return `UB${String(Date.now()).slice(-4)}`;
   }
 
   /**
@@ -2881,6 +2891,21 @@ export class OrdersService {
     const updated = await this.prisma.kot.update({
       where: { id: kotId },
       data: { isPriority },
+    });
+    this.realtime.emitToBranch(branchId, 'kot.updated', updated);
+    return updated;
+  }
+
+  async setKotPrepTimer(branchId: string, kotId: string, prepMinutes: number) {
+    const kot = await this.prisma.kot.findFirst({
+      where: { id: kotId, order: { branchId } },
+    });
+    if (!kot) throw new NotFoundException('KOT not found');
+
+    const estimatedReadyAt = new Date(Date.now() + prepMinutes * 60_000);
+    const updated = await this.prisma.kot.update({
+      where: { id: kotId },
+      data: { prepMinutes, estimatedReadyAt },
     });
     this.realtime.emitToBranch(branchId, 'kot.updated', updated);
     return updated;

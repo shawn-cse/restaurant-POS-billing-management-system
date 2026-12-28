@@ -170,7 +170,7 @@ export function DatePicker({
           disabled={disabled}
           aria-label={ariaLabel}
           className={cn(
-            "flex h-8 w-full min-w-[140px] items-center justify-between gap-2 rounded-lg border border-input bg-transparent px-2.5 text-left text-sm transition-colors outline-none select-none",
+            "flex h-10 w-full min-w-[140px] items-center justify-between gap-2 rounded-lg border border-input bg-background px-3 text-left text-sm transition-colors outline-none select-none",
             "hover:bg-muted/40 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
             "disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50",
             "dark:bg-input/30 dark:hover:bg-input/50",

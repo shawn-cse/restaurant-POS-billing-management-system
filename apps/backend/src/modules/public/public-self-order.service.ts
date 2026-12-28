@@ -138,7 +138,7 @@ export class PublicSelfOrderService {
       branch: {
         id: branch.id,
         name: branch.name,
-        address: branch.address ?? 'Road No 123, Dhaka',
+        address: branch.address ?? 'Rd no. 324 Dhaka',
         taxMode: branch.taxMode,
         taxLabel: resolveTaxLabel(branch.taxRegime, branch.taxLabel),
       },
@@ -293,7 +293,7 @@ export class PublicSelfOrderService {
       },
       {
         channel: 'ONLINE',
-        requireAcceptance: true,
+        requireAcceptance: false,
         payIntent: dto.payment,
         heldForPayment: dto.payment === 'ONLINE',
       },

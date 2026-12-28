@@ -104,7 +104,7 @@ export default function KdsPage() {
           <CloudOff className="h-4 w-4 shrink-0" aria-hidden />
           <span className="min-w-0 flex-1">
             {showingSaved
-              ? `No connection. Showing tickets from ${new Date(tickets.dataUpdatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. You can keep moving tickets along; printing and rejecting need the connection.`
+              ? `No connection. Showing tickets from ${new Date(tickets.dataUpdatedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", hour12: true })}. You can keep moving tickets along; printing needs the connection.`
               : "Sending saved changes…"}
             {waiting > 0 ? ` ${waiting} change${waiting === 1 ? "" : "s"} saved on this phone.` : ""}
           </span>

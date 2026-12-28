@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { QueryError } from "@/components/ui/query-error";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ResponsiveTabs } from "@/components/ui/nav-picker";
+import { UploadImage } from "@/components/ui/upload-image";
 import { useMenuCosts } from "@/hooks/use-manufacturing";
 import { useCategories, useMenuItems, type MenuItem } from "@/hooks/use-menu";
 import { formatCurrency } from "@/lib/format";
@@ -98,13 +99,23 @@ export function ProductGrid({
             onClick={() => onSelect(item)}
             className="flex min-h-28 min-w-0 flex-col items-start justify-between gap-2 rounded-2xl border border-border bg-card p-3.5 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md active:translate-y-0 active:scale-[0.98]"
           >
-            <div className="flex w-full items-start gap-2">
-              <span
-                className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${item.isVeg ? "bg-success" : "bg-destructive"}`}
-              />
-              <span className="min-w-0 flex-1 text-sm font-medium leading-snug text-foreground">
-                {item.name}
-              </span>
+            <div className="flex w-full items-start gap-2.5">
+              {item.imageUrl && (
+                <UploadImage
+                  src={item.imageUrl}
+                  width={44}
+                  height={44}
+                  className="h-11 w-11 shrink-0 rounded-lg bg-secondary object-cover"
+                />
+              )}
+              <div className="flex min-w-0 flex-1 items-start gap-1.5">
+                <span
+                  className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${item.isVeg ? "bg-success" : "bg-destructive"}`}
+                />
+                <span className="min-w-0 flex-1 text-sm font-medium leading-snug text-foreground">
+                  {item.name}
+                </span>
+              </div>
             </div>
             <span className="flex w-full items-baseline justify-between gap-2">
               <span className="text-sm font-semibold tabular-nums text-foreground lg:text-base">

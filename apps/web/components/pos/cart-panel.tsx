@@ -11,7 +11,6 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { CartLine } from "@/components/pos/cart-line";
-import { SchedulePicker } from "@/components/pos/schedule-picker";
 import type { RestaurantTable } from "@/hooks/use-tables";
 import { formatCurrency } from "@/lib/format";
 import { subtotalOf } from "@/lib/pricing-preview";
@@ -36,8 +35,6 @@ export function CartPanel({
   selectedBillId,
   onSelectBill,
   checkingTable = false,
-  scheduledFor,
-  onScheduledForChange,
 }: {
   lines: CartLine[];
   orderType: PosOrderType;
@@ -58,8 +55,6 @@ export function CartPanel({
   onSelectBill?: (id: string) => void;
   /** The table's open bills are still loading - sending now could start a duplicate bill. */
   checkingTable?: boolean;
-  scheduledFor: string;
-  onScheduledForChange: (v: string) => void;
 }) {
   const subtotal = subtotalOf(lines.map((l) => l.unitPrice * l.quantity));
   const canSubmit =
@@ -97,10 +92,6 @@ export function CartPanel({
             ))}
           </SelectContent>
         </Select>
-      )}
-
-      {orderType !== "DINE_IN" && (
-        <SchedulePicker value={scheduledFor} onChange={onScheduledForChange} />
       )}
 
       {checkingTable && (
@@ -210,8 +201,8 @@ export function CartPanel({
           {isSubmitting
             ? "Sending to kitchen…"
             : existingOrderNumber
-              ? "Add to order & send to kitchen"
-              : "Send to kitchen"}
+              ? "Add to bill & send to kitchen"
+              : "Send to kitchen (Unpaid bill)"}
         </Button>
       </div>
     </div>

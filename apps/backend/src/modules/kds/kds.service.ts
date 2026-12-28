@@ -160,6 +160,10 @@ export class KdsService {
     return this.ordersService.setKotPriority(branchId, kotId, isPriority);
   }
 
+  setPrepTimer(branchId: string, kotId: string, prepMinutes: number) {
+    return this.ordersService.setKotPrepTimer(branchId, kotId, prepMinutes);
+  }
+
   async getPerformanceReport(branchId: string, date?: string) {
     const start = date ? new Date(date) : new Date();
     start.setHours(0, 0, 0, 0);

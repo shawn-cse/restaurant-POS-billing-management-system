@@ -427,7 +427,7 @@ try {
     $config = Read-ProjectConfig
 
     Write-Host "==================================================================" -ForegroundColor Cyan
-    Write-Host "  UrbanBite - Smart Project Runner (Road No 123, Dhaka)" -ForegroundColor White
+    Write-Host "  UrbanBite - Smart Project Runner (Dhaka · Rd no. 324 Dhaka)" -ForegroundColor White
     Write-Host "  Root : $ProjectRoot" -ForegroundColor Gray
     Write-Host "==================================================================" -ForegroundColor Cyan
 

@@ -6,7 +6,7 @@ import { useDemoInfo } from "@/hooks/use-demo";
 export function DemoBanner() {
   const { data } = useDemoInfo();
   if (!data?.demo) return null;
-  const at = data.nextResetAt ? new Date(data.nextResetAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : null;
+  const at = data.nextResetAt ? new Date(data.nextResetAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", hour12: true }) : null;
   return (
     <div role="status" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5 bg-primary px-3 py-1.5 text-center text-xs font-medium text-primary-foreground">
       <span>Live demo: sample data only, nothing is real.</span>

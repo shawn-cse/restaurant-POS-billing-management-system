@@ -1,11 +1,13 @@
 "use client";
 
+import { Download } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Skeleton } from "@/components/ui/skeleton";
+import { formatTime12Label } from "@/components/ui/time-picker";
 import { hasPermission, useCurrentUser } from "@/hooks/use-auth";
 import { useAttendance, useClock, useMyShift } from "@/hooks/use-attendance";
 import { useBranch } from "@/hooks/use-branch";
@@ -16,7 +18,7 @@ import { ApiError } from "@/lib/api";
 const DAY_SHORT: Record<number, string> = { 0: "Sun", 1: "Mon", 2: "Tue", 3: "Wed", 4: "Thu", 5: "Fri", 6: "Sat" };
 
 const time = (iso: string) =>
-  new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", hour12: true });
 
 function duration(from: string, to: string | null) {
   const mins = Math.max(0, Math.round(((to ? new Date(to) : new Date()).getTime() - new Date(from).getTime()) / 60000));
@@ -92,8 +94,8 @@ export default function AttendancePage() {
           <h1 className="text-[32px] font-semibold tracking-tight text-foreground">Attendance</h1>
           <p className="text-sm text-muted-foreground">
             {weekly
-              ? `Office Hours: ${weekly.officeStartTime} – ${weekly.officeEndTime} (${weekly.workDays.map((d) => DAY_SHORT[d]).join(", ")})`
-              : "Clock in and out of your shift"}
+              ? `Office Hours: ${formatTime12Label(weekly.officeStartTime)} – ${formatTime12Label(weekly.officeEndTime)} (${weekly.workDays.map((d) => DAY_SHORT[d]).join(", ")})`
+              : "Clock in and out during office hours"}
           </p>
         </div>
         {canManage && (
@@ -132,52 +134,132 @@ export default function AttendancePage() {
       <LeaveRequestCard branchId={branchId} />
 
       {canManage && (
-        <>
-          <DatePicker
-            value={date}
-            onValueChange={setDate}
-            aria-label="Date"
-            className="w-40"
-          />
-          <Card className="flex flex-col divide-y divide-border p-2">
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <DatePicker
+                value={date}
+                onValueChange={setDate}
+                aria-label="Date"
+                className="w-44"
+              />
+              <span className="text-xs text-muted-foreground">
+                Showing {records?.length ?? 0} staff log{(records?.length ?? 0) === 1 ? "" : "s"}
+              </span>
+            </div>
+            {records && records.length > 0 && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  const rows = [
+                    ["Staff Member", "Date", "Office Window", "Clock In", "Clock Out", "Status", "Worked Hours", "Note"],
+                    ...records.map((r) => [
+                      r.user.name,
+                      date,
+                      `${formatTime12Label(r.officeStartTime ?? weekly?.officeStartTime ?? "10:00")} - ${formatTime12Label(r.officeEndTime ?? weekly?.officeEndTime ?? "22:00")}`,
+                      time(r.clockInAt),
+                      r.clockOutAt ? time(r.clockOutAt) : "On shift",
+                      r.punctuality === "LATE" ? `Late ${r.lateMinutes ?? 0}m` : r.punctuality === "OFF_DAY" ? "Off-day" : "On Time",
+                      duration(r.clockInAt, r.clockOutAt),
+                      r.note ?? "",
+                    ]),
+                  ];
+                  const csv = rows
+                    .map((row) => row.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","))
+                    .join("\n");
+                  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement("a");
+                  a.href = url;
+                  a.download = `attendance-${date}.csv`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                }}
+              >
+                <Download className="mr-1.5 h-3.5 w-3.5" />
+                Export Sheet (CSV)
+              </Button>
+            )}
+          </div>
+
+          <Card className="overflow-hidden border border-border">
             {isLoading ? (
               <div className="p-4">
-                <Skeleton className="h-14 rounded-lg" />
+                <Skeleton className="h-24 rounded-lg" />
               </div>
             ) : records && records.length > 0 ? (
-              records.map((r) => (
-                <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
-                  <div className="flex items-center gap-2.5">
-                    <span className="font-medium text-foreground">{r.user.name}</span>
-                    {r.punctuality && (
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                          r.punctuality === "LATE"
-                            ? "bg-warning/15 text-warning"
-                            : r.punctuality === "OFF_DAY"
-                              ? "bg-secondary text-muted-foreground"
-                              : "bg-success/15 text-success"
-                        }`}
-                      >
-                        {r.punctuality === "LATE"
-                          ? `Late ${r.lateMinutes ?? 0}m`
-                          : r.punctuality === "OFF_DAY"
-                            ? "Off-day"
-                            : "On Time"}
-                      </span>
-                    )}
-                  </div>
-                  <span className="text-muted-foreground tabular-nums">
-                    {time(r.clockInAt)} – {r.clockOutAt ? time(r.clockOutAt) : "on shift"} ·{" "}
-                    {duration(r.clockInAt, r.clockOutAt)}
-                  </span>
-                </div>
-              ))
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left text-xs">
+                  <thead className="bg-muted/60 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    <tr className="border-b border-border">
+                      <th className="border-r border-border px-3 py-2.5 text-center w-10">#</th>
+                      <th className="border-r border-border px-3 py-2.5">Staff Member</th>
+                      <th className="border-r border-border px-3 py-2.5">Date</th>
+                      <th className="border-r border-border px-3 py-2.5">Office Window</th>
+                      <th className="border-r border-border px-3 py-2.5">Clock In</th>
+                      <th className="border-r border-border px-3 py-2.5">Clock Out</th>
+                      <th className="border-r border-border px-3 py-2.5">Punctuality</th>
+                      <th className="border-r border-border px-3 py-2.5">Hours</th>
+                      <th className="px-3 py-2.5">Note</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {records.map((r, idx) => (
+                      <tr key={r.id} className="hover:bg-secondary/35">
+                        <td className="border-r border-border px-3 py-2 text-center tabular-nums text-muted-foreground">
+                          {idx + 1}
+                        </td>
+                        <td className="border-r border-border px-3 py-2 font-medium text-foreground whitespace-nowrap">
+                          {r.user.name}
+                        </td>
+                        <td className="border-r border-border px-3 py-2 tabular-nums text-muted-foreground whitespace-nowrap">
+                          {date}
+                        </td>
+                        <td className="border-r border-border px-3 py-2 tabular-nums text-muted-foreground whitespace-nowrap">
+                          {formatTime12Label(r.officeStartTime ?? weekly?.officeStartTime ?? "10:00")} –{" "}
+                          {formatTime12Label(r.officeEndTime ?? weekly?.officeEndTime ?? "22:00")}
+                        </td>
+                        <td className="border-r border-border px-3 py-2 tabular-nums font-medium text-foreground whitespace-nowrap">
+                          {time(r.clockInAt)}
+                        </td>
+                        <td className="border-r border-border px-3 py-2 tabular-nums text-muted-foreground whitespace-nowrap">
+                          {r.clockOutAt ? time(r.clockOutAt) : "On shift"}
+                        </td>
+                        <td className="border-r border-border px-3 py-2 whitespace-nowrap">
+                          <span
+                            className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                              r.punctuality === "LATE"
+                                ? "bg-warning/15 text-warning"
+                                : r.punctuality === "OFF_DAY"
+                                  ? "bg-secondary text-muted-foreground"
+                                  : "bg-success/15 text-success"
+                            }`}
+                          >
+                            {r.punctuality === "LATE"
+                              ? `Late ${r.lateMinutes ?? 0}m`
+                              : r.punctuality === "OFF_DAY"
+                                ? "Off-day"
+                                : "On Time"}
+                          </span>
+                        </td>
+                        <td className="border-r border-border px-3 py-2 tabular-nums font-medium whitespace-nowrap">
+                          {duration(r.clockInAt, r.clockOutAt)}
+                        </td>
+                        <td className="px-3 py-2 text-muted-foreground max-w-[220px] truncate" title={r.note ?? ""}>
+                          {r.note ?? "—"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             ) : (
               <p className="p-6 text-center text-sm text-muted-foreground">No attendance records for this day.</p>
             )}
           </Card>
-        </>
+        </div>
       )}
     </div>
   );

@@ -1843,9 +1843,11 @@ model Kot {
   lastPrintError String?
 
   createdAt  DateTime  @default(now())
-  acceptedAt DateTime?
-  readyAt    DateTime?
-  servedAt   DateTime?
+  acceptedAt       DateTime?
+  readyAt          DateTime?
+  servedAt         DateTime?
+  prepMinutes      Int?
+  estimatedReadyAt DateTime?
 
   // Who moved the ticket and, for a rejection, when and why.
   acceptedById String?
@@ -3550,10 +3552,8 @@ enum FeedbackCategory {
 }
 
 enum FeedbackStatus {
-  NEW
-  IN_REVIEW
+  REVIEW
   SOLVED
-  CLOSED
 }
 
 model CustomerFeedback {
@@ -3565,14 +3565,14 @@ model CustomerFeedback {
 
   customerName   String
   phone          String
-  category       FeedbackCategory @default(FEEDBACK)
+  category       FeedbackCategory @default(FOOD_FEEDBACK)
   subject        String
   message        String
   rating         Int?
   foodItemName   String?
   attachmentUrl  String?
   attachmentName String?
-  status         FeedbackStatus   @default(NEW)
+  status         FeedbackStatus   @default(REVIEW)
   adminNote      String?
   resolvedById   String?
   resolvedAt     DateTime?

@@ -51,7 +51,6 @@ function PosPageInner() {
 
   const [lines, setLines] = useState<CartLine[]>([]);
   const [orderType, setOrderType] = useState<PosOrderType>(preselectedTableId ? "DINE_IN" : "TAKEAWAY");
-  const [scheduledFor, setScheduledFor] = useState("");
   const [tableId, setTableIdRaw] = useState(preselectedTableId);
   // Unsent cart per table, so switching tables never moves or loses items.
   const [drafts, setDrafts] = useState<Drafts<CartLine>>({});
@@ -221,9 +220,6 @@ function PosPageInner() {
       {
         type: orderType,
         tableId: orderType === "DINE_IN" ? tableId : undefined,
-        ...(orderType !== "DINE_IN" && scheduledFor
-          ? { scheduledFor: new Date(scheduledFor).toISOString() }
-          : {}),
         items,
       },
       {
@@ -256,7 +252,6 @@ function PosPageInner() {
     setSelectedBillId(null);
     setTableIdRaw("");
     setActiveCustomer(null);
-    setScheduledFor("");
   };
 
   const handleTablePick = (table: RestaurantTable) => setTableId(table.id);
@@ -391,8 +386,6 @@ function PosPageInner() {
                 selectedBillId={existingOrder?.id ?? null}
                 onSelectBill={setSelectedBillId}
                 checkingTable={checkingTable}
-                scheduledFor={scheduledFor}
-                onScheduledForChange={setScheduledFor}
               />
             )}
           </Card>

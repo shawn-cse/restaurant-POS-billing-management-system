@@ -75,7 +75,7 @@ export default function SignupPage() {
             <Label htmlFor="branchName">First branch name</Label>
             <Input
               id="branchName"
-              placeholder="Main Branch"
+              placeholder="Dhaka"
                             {...field("branchName")}
             />
             {errors.branchName && (

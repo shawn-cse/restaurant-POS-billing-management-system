@@ -129,7 +129,7 @@ interface PreviewResponse {
 
 const KITCHEN_STEP_LABELS: Record<OrderStatusResponse["kitchenStatus"], string> = {
   WAITING_PAYMENT: "Waiting for online payment",
-  SENT: "Order submitted — awaiting counter confirmation",
+  SENT: "Order sent — heading straight to kitchen",
   NEW: "Confirmed — queued in kitchen",
   PREPARING: "Being prepared in the kitchen",
   READY: "Ready! Please collect or ask staff",
@@ -425,7 +425,7 @@ export default function CustomerSelfOrderPage() {
               <Logo size={32} />
               <div>
                 <p className="text-sm font-semibold text-foreground">{catalog?.restaurant.name ?? "UrbanBite"}</p>
-                <p className="text-xs text-muted-foreground">{catalog?.branch.address ?? "Road No 123, Dhaka"}</p>
+                <p className="text-xs text-muted-foreground">{catalog?.branch.address ?? "Rd no. 324 Dhaka"}</p>
               </div>
             </div>
             <Link
@@ -471,7 +471,7 @@ export default function CustomerSelfOrderPage() {
               </div>
               {o.paid && o.acceptance === "PENDING" && (
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Your payment is settled. Our counter team is accepting your order to send it to the kitchen right now.
+                  Your payment is confirmed and your order is now queued for kitchen preparation.
                 </p>
               )}
               {!o.paid && o.payIntent === "CASH" && (
@@ -876,7 +876,7 @@ export default function CustomerSelfOrderPage() {
               </h1>
               <p className="flex items-center gap-1 text-xs text-muted-foreground">
                 <MapPin className="h-3 w-3 shrink-0" />
-                {catalog?.branch.address ?? "Road No 123, Dhaka"}
+                {catalog?.branch.address ?? "Rd no. 324 Dhaka"}
               </p>
             </div>
           </div>
@@ -904,7 +904,7 @@ export default function CustomerSelfOrderPage() {
             <div className="relative min-w-[200px] flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                placeholder="Search Thai, seafood, fruits, biryani…"
+                placeholder="Search Thai, Deshi, Italian, Korean, seafood, cakes…"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="h-10 pl-9"
