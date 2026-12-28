@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Smart, offline-aware prerequisite check, cached install/build, and launcher for UrbanBite.
 
@@ -487,11 +487,7 @@ try {
     }
     Write-Success "Environment, SQLite database, and seed verified"
 
-    # 5. Smart Build Validation
-    # In Dev mode (default), Next.js & NestJS run with hot reload, so only @urbanbite/types
-    # (already built in bootstrap) is needed. Running a full `next build` with 7 workers is
-    # reserved for -Prod or -ForceBuild so normal launches start in seconds instead of hanging
-    # on "Collecting page data".
+    # 5. Smart Build Validation (build on first run or when code changed; skip when unchanged)
     $buildStamp = Get-BuildFingerprint
     $buildsReady = Test-BuildArtifactsReady
     $buildStampValid = ($null -ne $state) -and ($state.buildStamp -eq $buildStamp) -and $buildsReady
@@ -499,22 +495,15 @@ try {
     if ($SkipBuild) {
         Write-Info "Skipping build (-SkipBuild)"
     }
-    elseif (-not $Prod -and -not $ForceBuild) {
-        Write-Step "Checking Project Build (Dev Mode)"
-        $typesDist = Join-Path $ProjectRoot 'packages\types\dist\index.js'
-        if (-not (Test-Path -LiteralPath $typesDist)) {
-            Invoke-WithRetry -StepName "Build @urbanbite/types" -MaxRetries 0 -Action {
-                & pnpm --filter @urbanbite/types build
-            }
-        }
-        Write-Success "Dev mode uses hot reload - skipping full production build (use -Prod or -ForceBuild to build)"
-    }
     elseif (-not $ForceBuild -and $buildStampValid) {
         Write-Step "Checking Project Build"
         Write-Success "Build artifacts verified & unchanged - skipping rebuild"
     }
     else {
-        Write-Step "Building Project (pnpm build)"
+        Write-Step "Building Project (changes detected or first run)"
+        if (-not $depsReady) {
+            throw "Cannot build project: workspace dependencies are missing. Connect to the internet and re-run to download required packages first."
+        }
         try {
             Invoke-WithRetry -StepName "pnpm build" -MaxRetries 0 -Action {
                 & pnpm exec turbo run build --ui=stream
@@ -522,9 +511,9 @@ try {
         }
         catch {
             if (-not $isOnline) {
-                throw "Build failed while OFFLINE. If packages or native binaries are missing, connect to the internet and run with -ForceInstall. Details: $($_.Exception.Message)"
+                throw "Build failed while OFFLINE (cannot download missing packages or build resources without internet). Connect to the internet and re-run. Details: $($_.Exception.Message)"
             }
-            throw
+            throw "Build failed: $($_.Exception.Message)"
         }
         Save-RunnerState -InstallHash $installHash -BuildStamp $buildStamp
         Write-Success "All packages & apps built cleanly"
