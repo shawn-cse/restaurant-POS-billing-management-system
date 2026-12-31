@@ -86,7 +86,7 @@ export default function ReportsPage() {
             <DatePicker className="w-40" value={range.from} onValueChange={(v) => setRange({ ...range, from: v })} />
             <DatePicker className="w-40" value={range.to} onValueChange={(v) => setRange({ ...range, to: v })} />
             <Button variant="outline" size="sm" onClick={() => window.print()}>
-              <Printer className="mr-2 h-4 w-4" /> Print
+              <Printer className="mr-2 h-4 w-4" /> Save PDF / Print
             </Button>
             {canExport &&
               (["xlsx", "pdf", "csv"] as const).map((f) => (

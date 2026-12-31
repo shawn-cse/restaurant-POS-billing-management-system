@@ -209,7 +209,7 @@ export function FeedbackBubbleWidget({
   return (
     <div
       className={cn(
-        "fixed right-4 z-50 flex flex-col items-end gap-2.5 sm:right-6",
+        "fixed right-4 z-50 flex flex-col items-end gap-2.5 sm:right-6 print:hidden",
         offsetBottomMobile ? "bottom-20 lg:bottom-6" : "bottom-5",
       )}
     >

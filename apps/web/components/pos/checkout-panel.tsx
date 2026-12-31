@@ -287,7 +287,7 @@ export function CheckoutPanel({
             className="h-11"
             onClick={() => branchId && openReceiptPrint(completed.id, branchId)}
           >
-            {phone ? "Print / Save PDF" : "Print receipt (browser)"}
+            {phone ? "Print / Save PDF" : "Receipt / Save PDF"}
           </Button>
           <Button className="h-11" onClick={onDone}>New order</Button>
         </div>
@@ -380,7 +380,7 @@ export function CheckoutPanel({
             onClick={() => branchId && openKotPrint(order.id, branchId)}
           >
             <Printer className="h-4 w-4" />
-            {phone ? "KOT / PDF" : "KOT (browser)"}
+            {phone ? "KOT / PDF" : "KOT / Save PDF"}
           </Button>
           </div>
         </div>
@@ -669,7 +669,7 @@ export function CheckoutPanel({
           title="Prints the bill for the guest. Nothing is charged and the table stays open."
         >
           <Printer className="h-4 w-4" />
-          {phone ? "Print / Save PDF" : "Print bill"}
+          {phone ? "Print / Save PDF" : "Bill / Save PDF"}
         </Button>
 
       </div>

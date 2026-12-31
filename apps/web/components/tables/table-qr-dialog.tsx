@@ -51,7 +51,7 @@ export function TableQrDialog({
           <div className="flex gap-2">
             {orderUrl && (
               <Button variant="outline" onClick={() => window.print()}>
-                Print
+                Save PDF / Print
               </Button>
             )}
             <Button

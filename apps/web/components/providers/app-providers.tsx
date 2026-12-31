@@ -6,6 +6,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { useEffect, useState } from "react";
 import { persistOfflineCache, restoreOfflineCache } from "@/lib/offline-cache";
 import { I18nProvider } from "@/lib/i18n/context";
+import { PrintPreviewDialog } from "@/components/print/print-preview-dialog";
 
 export function AppProviders({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(
@@ -29,6 +30,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
       <I18nProvider>
         <QueryClientProvider client={queryClient}>
           {children}
+          <PrintPreviewDialog />
         </QueryClientProvider>
       </I18nProvider>
       <Toaster position="top-center" closeButton />

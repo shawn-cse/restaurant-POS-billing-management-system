@@ -534,10 +534,10 @@ export default function CustomerSelfOrderPage() {
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-2 pt-2">
+            <div className="flex flex-wrap gap-2 pt-2 print:hidden">
               <Button type="button" variant="outline" onClick={() => window.print()}>
                 <Printer className="mr-1.5 h-4 w-4" />
-                Print / Save Bill
+                Save PDF / Print Bill
               </Button>
               <Button variant="outline" className="flex-1" onClick={startAnotherOrder}>
                 Place Another Order

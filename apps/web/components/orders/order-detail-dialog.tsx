@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, CreditCard, MessageCircle, Pencil, Phone, X } from "lucide-react";
+import { Check, CreditCard, MessageCircle, Pencil, Phone, Printer, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { StatusNote, useNoteToast } from "@/components/ui/status-note";
@@ -15,6 +15,7 @@ import { EditBillDialog } from "@/components/orders/edit-bill-dialog";
 import { ReasonDialog } from "@/components/orders/reason-dialog";
 import { hasPermission, useCurrentUser } from "@/hooks/use-auth";
 import { useAcceptOrder, useOrder, useRejectOrder } from "@/hooks/use-orders";
+import { openKotPrint, openReceiptPrint } from "@/lib/print";
 import { formatCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -200,6 +201,26 @@ export function OrderDetailDialog({
               <p className="rounded-lg bg-secondary/40 px-3 py-2 text-xs text-muted-foreground">
                 This bill is paid. To correct it, issue a refund from the Dashboard — paid bills are never edited in place.
               </p>
+            )}
+            {branchId && (
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="flex-1"
+                  onClick={() => openReceiptPrint(order.id, branchId)}
+                >
+                  <Printer className="mr-1.5 h-4 w-4" /> Bill / Save PDF
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="flex-1"
+                  onClick={() => openKotPrint(order.id, branchId)}
+                >
+                  <Printer className="mr-1.5 h-4 w-4" /> KOT / Save PDF
+                </Button>
+              </div>
             )}
             {order.status === "OPEN" && !pending && (
               <Link

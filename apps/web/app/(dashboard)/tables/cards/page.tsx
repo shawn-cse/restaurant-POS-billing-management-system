@@ -22,7 +22,7 @@ export default function TableCardsPage() {
           <h1 className="text-[32px] font-semibold tracking-tight text-foreground">Table cards</h1>
           <p className="text-sm text-muted-foreground">QR code and NFC link for each table</p>
         </div>
-        <Button onClick={() => window.print()}>Print</Button>
+        <Button onClick={() => window.print()}>Save PDF / Print</Button>
       </div>
       <Card className="p-4 text-sm text-muted-foreground print:hidden">
         <p className="font-medium text-foreground">Writing the NFC cards</p>

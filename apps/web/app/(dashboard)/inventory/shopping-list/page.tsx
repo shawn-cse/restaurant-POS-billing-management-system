@@ -23,7 +23,7 @@ export default function ShoppingListPage() {
         </div>
         <div className="flex gap-2 print:hidden">
           <a className="inline-flex h-8 items-center rounded-lg border border-border px-3 text-sm hover:bg-muted" href={csvUrl("journal/reorder.csv", branchId)}>Download CSV</a>
-          <button type="button" className="inline-flex h-8 items-center rounded-lg border border-border px-3 text-sm hover:bg-muted" onClick={() => window.print()}>Print</button>
+          <button type="button" className="inline-flex h-8 items-center rounded-lg border border-border px-3 text-sm hover:bg-muted" onClick={() => window.print()}>Save PDF / Print</button>
         </div>
       </div>
       <div className="print:hidden"><InventoryTabs /></div>

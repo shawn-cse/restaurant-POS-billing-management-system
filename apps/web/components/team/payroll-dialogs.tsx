@@ -10,6 +10,7 @@ import { StatusNote, useNoteToast } from "@/components/ui/status-note";
 import { fetchSlip, useHrActions, type PayrollRunDetail, type SalarySlip } from "@/hooks/use-hr";
 import { ApiError } from "@/lib/api";
 import { formatCurrency } from "@/lib/format";
+import { openHtmlPreview } from "@/lib/print";
 
 const errMsg = (e: unknown) => (e instanceof ApiError ? e.message : "Something went wrong");
 type Line = PayrollRunDetail["lines"][number];
@@ -185,7 +186,7 @@ ${s.calculation?.formula?.length ? `<h2>How base pay was worked out</h2><table>$
 <table style="margin-top:14px"><tr class="net"><td>Net pay</td><td class="r">${esc(formatCurrency(s.netPay))}</td></tr></table>
 ${s.note ? `<p class="m">Note: ${esc(s.note)}</p>` : ""}
 <p class="m">${s.status === "PAID" && s.paidAt ? "Paid on " + esc(day(s.paidAt)) + (s.paymentMethod ? " by " + esc(s.paymentMethod.replace("_", " ").toLowerCase()) : "") : "Status: " + esc(s.status.toLowerCase()) + " (not yet paid)"}</p>
-<script>window.onload=function(){window.print()}</script></body></html>`;
+</body></html>`;
 }
 
 export function SlipButton({ branchId, runId, userId }: { branchId: string | null; runId: string; userId: string }) {
@@ -203,20 +204,20 @@ export function SlipButton({ branchId, runId, userId }: { branchId: string | nul
       variant="ghost"
       className="h-8 px-2"
       disabled={busy}
-      aria-label="Print salary slip"
+      title="View / Save Salary Slip as PDF"
+      aria-label="Save salary slip as PDF"
       onClick={async () => {
-        // Open synchronously (a popup blocker only allows it inside the click), fill after the fetch.
         setFailed(null);
-        const w = window.open("", "_blank");
-        if (!w) return void setFailed("Allow pop-ups to print");
         setBusy(true);
         try {
           const slip = await fetchSlip(branchId, runId, userId);
-          w.document.open();
-          w.document.write(slipHtml(slip));
-          w.document.close();
+          openHtmlPreview({
+            title: `Salary Slip — ${slip.employee}`,
+            filename: `urbanbite-salary-slip-${slip.employee.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.html`,
+            html: slipHtml(slip),
+            wide: true,
+          });
         } catch (e) {
-          w.close();
           setFailed(errMsg(e));
         } finally {
           setBusy(false);

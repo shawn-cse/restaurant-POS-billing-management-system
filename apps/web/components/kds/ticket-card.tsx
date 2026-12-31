@@ -9,9 +9,9 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { ContactDetailsDialog } from "@/components/contact-details-dialog";
 import { useCallBuzzer } from "@/hooks/use-paging";
+import { openKotTicketPreview } from "@/lib/print";
 import {
   NEXT_STATUS,
-  useReprintKot,
   useSetKotPrepTimer,
   useSetKotPriority,
   useUpdateKotStatus,
@@ -53,7 +53,6 @@ export function TicketCard({ ticket, branchId }: { ticket: KotTicket; branchId: 
   const updateStatus = useUpdateKotStatus(branchId);
   const setPriority = useSetKotPriority(branchId);
   const setPrepTimer = useSetKotPrepTimer(branchId);
-  const reprint = useReprintKot(branchId);
   const { note, clear: clearNote, toast } = useNoteToast();
   const nextStatus = NEXT_STATUS[ticket.status];
   const isLate = elapsed >= 15;
@@ -330,24 +329,9 @@ export function TicketCard({ ticket, branchId }: { ticket: KotTicket; branchId: 
           variant="outline"
           size="icon"
           className="h-12 w-12 shrink-0"
-          title={ticket.printedCount > 0 ? "Reprint ticket (marked REPRINT)" : "Print ticket"}
-          aria-label={ticket.printedCount > 0 ? "Reprint ticket" : "Print ticket"}
-          disabled={reprint.isPending}
-          onClick={() =>
-            reprint.mutate(
-              { id: ticket.id, reprint: ticket.printedCount > 0 },
-              {
-                onSuccess: () =>
-                  toast.success(
-                    ticket.printedCount > 0 ? "Reprint sent to the kitchen printer" : "Ticket sent to the kitchen printer",
-                  ),
-                onError: (err) =>
-                  toast.error(
-                    err instanceof ApiError ? err.message : "Could not reach the server - printing needs the connection",
-                  ),
-              },
-            )
-          }
+          title="View / Save Kitchen Ticket PDF"
+          aria-label="Save kitchen ticket as PDF"
+          onClick={() => openKotTicketPreview(ticket)}
         >
           <Printer className="h-5 w-5" />
         </Button>
