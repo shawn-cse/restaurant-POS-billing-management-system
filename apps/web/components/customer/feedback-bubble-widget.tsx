@@ -20,7 +20,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { api, ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-type WidgetMode = "FOOD_RATING" | "COMPLAINT";
+type WidgetMode = "FOOD_RATING" | "FEEDBACK" | "COMPLAINT";
+
+const FEEDBACK_TOPICS = [
+  "Service Speed",
+  "Atmosphere",
+  "Staff Behaviour",
+  "Value for Money",
+  "Suggestion",
+];
 
 const COMPLAINT_SUBJECTS = [
   "Late Order",
@@ -57,6 +65,7 @@ export function FeedbackBubbleWidget({
   const [phone, setPhone] = useState("");
   const [foodItemName, setFoodItemName] = useState("");
   const [rating, setRating] = useState<number>(5);
+  const [generalRating, setGeneralRating] = useState<number | null>(null);
   const [hoverRating, setHoverRating] = useState<number>(0);
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
@@ -94,6 +103,8 @@ export function FeedbackBubbleWidget({
     setMessage("");
     setAttachment(null);
     setFoodItemName("");
+    setHoverRating(0);
+    if (nextMode === "FEEDBACK") setGeneralRating(null);
   };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -125,19 +136,36 @@ export function FeedbackBubbleWidget({
     }
 
     if (mode === "FOOD_RATING") {
+      if (dishes.length > 0 && !foodItemName.trim()) {
+        return setError("Please choose the food item you are rating.");
+      }
       if (!message.trim() || message.trim().length < 3) {
         return setError("Please leave a brief comment about the food.");
       }
+    } else if (mode === "FEEDBACK") {
+      if (subject.trim().length < 2) return setError("Please write or select a feedback topic.");
+      if (message.trim().length < 3) return setError("Please enter your feedback comment.");
     } else {
-      if (subject.trim().length < 2) return setError("Please write or select a subject.");
-      if (message.trim().length < 3) return setError("Please enter the details of your feedback.");
+      if (subject.trim().length < 2) return setError("Please write or select a complaint subject.");
+      if (message.trim().length < 3) return setError("Please enter the details of your complaint.");
     }
 
-    const payloadCategory: FeedbackCategoryDto = mode === "FOOD_RATING" ? "FOOD_FEEDBACK" : "COMPLAINT";
+    const payloadCategory: FeedbackCategoryDto =
+      mode === "FOOD_RATING"
+        ? "FOOD_FEEDBACK"
+        : mode === "FEEDBACK"
+          ? "FEEDBACK"
+          : "COMPLAINT";
     const resolvedSubject =
       mode === "FOOD_RATING"
         ? foodItemName.trim() || `Food Rating (${rating}/5)`
         : subject.trim();
+    const resolvedRating =
+      mode === "FOOD_RATING"
+        ? rating
+        : mode === "FEEDBACK"
+          ? generalRating
+          : null;
 
     setSubmitting(true);
     try {
@@ -147,7 +175,7 @@ export function FeedbackBubbleWidget({
         category: payloadCategory,
         subject: resolvedSubject,
         message: message.trim(),
-        rating: mode === "FOOD_RATING" ? rating : null,
+        rating: resolvedRating,
         foodItemName: mode === "FOOD_RATING" && foodItemName.trim() ? foodItemName.trim() : null,
         attachmentUrl: mode === "COMPLAINT" ? (attachment?.url ?? null) : null,
         attachmentName: mode === "COMPLAINT" ? (attachment?.name ?? null) : null,
@@ -159,7 +187,7 @@ export function FeedbackBubbleWidget({
         category: payloadCategory,
         subject: resolvedSubject,
         message: message.trim(),
-        rating: mode === "FOOD_RATING" ? rating : null,
+        rating: resolvedRating,
         foodItemName: mode === "FOOD_RATING" && foodItemName.trim() ? foodItemName.trim() : null,
         attachmentName: mode === "COMPLAINT" ? (attachment?.name ?? null) : null,
       });
@@ -167,6 +195,7 @@ export function FeedbackBubbleWidget({
       setMessage("");
       setFoodItemName("");
       setAttachment(null);
+      setGeneralRating(null);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not send your message. Please try again.");
     } finally {
@@ -248,13 +277,13 @@ export function FeedbackBubbleWidget({
               </div>
             ) : (
               <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3">
-                {/* Clean mutually exclusive Mode Toggle: Rate Food vs Complaint/Feedback */}
-                <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-secondary/60 p-1">
+                {/* Clean mutually exclusive 3-Mode Switcher: Rate Food · Feedback · Complaint */}
+                <div className="grid grid-cols-3 gap-1 rounded-xl bg-secondary/60 p-1">
                   <button
                     type="button"
                     onClick={() => switchMode("FOOD_RATING")}
                     className={cn(
-                      "rounded-lg px-2.5 py-2 text-xs font-semibold transition-colors",
+                      "rounded-lg px-2 py-2 text-[11px] font-semibold transition-colors",
                       mode === "FOOD_RATING"
                         ? "bg-primary text-primary-foreground shadow-xs"
                         : "text-muted-foreground hover:text-foreground",
@@ -264,15 +293,27 @@ export function FeedbackBubbleWidget({
                   </button>
                   <button
                     type="button"
+                    onClick={() => switchMode("FEEDBACK")}
+                    className={cn(
+                      "rounded-lg px-2 py-2 text-[11px] font-semibold transition-colors",
+                      mode === "FEEDBACK"
+                        ? "bg-primary text-primary-foreground shadow-xs"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    Feedback
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => switchMode("COMPLAINT")}
                     className={cn(
-                      "rounded-lg px-2.5 py-2 text-xs font-semibold transition-colors",
+                      "rounded-lg px-2 py-2 text-[11px] font-semibold transition-colors",
                       mode === "COMPLAINT"
                         ? "bg-destructive text-white shadow-xs"
                         : "text-muted-foreground hover:text-foreground",
                     )}
                   >
-                    Complaint / Feedback
+                    Complaint
                   </button>
                 </div>
 
@@ -305,7 +346,7 @@ export function FeedbackBubbleWidget({
                           onChange={(e) => setFoodItemName(e.target.value)}
                           className="h-9 w-full rounded-lg border border-input bg-background pl-8 pr-2 text-xs text-foreground outline-none focus:border-primary"
                         >
-                          <option value="">Select dish or overall food</option>
+                          <option value="">Select dish to rate *</option>
                           {dishes.map((d) => (
                             <option key={d} value={d}>
                               {d}
@@ -354,6 +395,69 @@ export function FeedbackBubbleWidget({
                     <Textarea
                       rows={3}
                       placeholder="Leave a comment about taste, portion, or freshness *"
+                      value={message}
+                      onChange={(e) => setMessage(e.target.value)}
+                      className="resize-none text-xs"
+                    />
+                  </>
+                ) : mode === "FEEDBACK" ? (
+                  <>
+                    {/* General Feedback Topic + Optional Overall Stars + Comment */}
+                    <div className="space-y-1.5">
+                      <div className="flex flex-wrap gap-1">
+                        {FEEDBACK_TOPICS.map((chip) => (
+                          <button
+                            key={chip}
+                            type="button"
+                            onClick={() => setSubject(chip)}
+                            className={cn(
+                              "rounded-full border px-2 py-0.5 text-[10px] transition-colors",
+                              subject === chip
+                                ? "border-primary bg-primary text-primary-foreground"
+                                : "border-border text-muted-foreground hover:bg-secondary",
+                            )}
+                          >
+                            {chip}
+                          </button>
+                        ))}
+                      </div>
+                      <Input
+                        placeholder="Feedback topic or subject *"
+                        value={subject}
+                        onChange={(e) => setSubject(e.target.value)}
+                        className="h-9 text-xs"
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between rounded-xl border border-border bg-secondary/30 px-3 py-2">
+                      <span className="text-xs font-medium text-foreground">Experience (optional)</span>
+                      <div className="flex items-center gap-1">
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <button
+                            key={star}
+                            type="button"
+                            onMouseEnter={() => setHoverRating(star)}
+                            onMouseLeave={() => setHoverRating(0)}
+                            onClick={() => setGeneralRating(generalRating === star ? null : star)}
+                            aria-label={`Rate experience ${star} star${star > 1 ? "s" : ""}`}
+                            className="p-0.5 transition-transform hover:scale-110"
+                          >
+                            <Star
+                              className={cn(
+                                "h-4 w-4",
+                                star <= (hoverRating || generalRating || 0)
+                                  ? "fill-amber-400 text-amber-400"
+                                  : "text-muted-foreground/40",
+                              )}
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <Textarea
+                      rows={3}
+                      placeholder="Share your feedback or suggestion *"
                       value={message}
                       onChange={(e) => setMessage(e.target.value)}
                       className="resize-none text-xs"
@@ -467,7 +571,11 @@ export function FeedbackBubbleWidget({
                   ) : (
                     <>
                       <Send className="mr-1.5 h-3.5 w-3.5" />
-                      {mode === "FOOD_RATING" ? "Submit Food Rating" : "Submit Complaint"}
+                      {mode === "FOOD_RATING"
+                        ? "Submit Food Rating"
+                        : mode === "FEEDBACK"
+                          ? "Submit Feedback"
+                          : "Submit Complaint"}
                     </>
                   )}
                 </Button>
@@ -485,7 +593,7 @@ export function FeedbackBubbleWidget({
         className="inline-flex h-11 items-center gap-2 rounded-full border border-primary/25 bg-primary px-3.5 text-xs font-semibold text-primary-foreground shadow-lg transition-transform hover:scale-105 active:scale-95"
       >
         <MessageCircleHeart className="h-4 w-4" />
-        <span>{open ? "Close" : "Feedback"}</span>
+        <span>{open ? "Close" : "Rate & Feedback"}</span>
       </button>
     </div>
   );

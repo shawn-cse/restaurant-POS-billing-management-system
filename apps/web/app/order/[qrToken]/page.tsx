@@ -3,6 +3,7 @@
 import { BellRing, CheckCircle2, Leaf, Minus, Plus, Receipt, UtensilsCrossed } from "lucide-react";
 import { use, useEffect, useRef, useState } from "react";
 import { RatingCard } from "@/components/order/rating-card";
+import { FeedbackBubbleWidget } from "@/components/customer/feedback-bubble-widget";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LanguageSwitcher } from "@/components/layout/language-switcher";
 import { ModifierPickerDialog } from "@/components/pos/modifier-picker-dialog";
@@ -617,6 +618,10 @@ export default function PublicMenuPage({
           )}
         </div>
       )}
+      <FeedbackBubbleWidget
+        offsetBottomMobile={cartCount > 0}
+        menuItemNames={data?.categories.flatMap((c) => c.items.map((i) => i.name))}
+      />
     </div>
   );
 }
