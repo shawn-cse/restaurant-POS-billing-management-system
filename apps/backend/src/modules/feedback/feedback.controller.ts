@@ -74,6 +74,7 @@ export class FeedbackController {
     @Query('branchId') branchId: string,
     @Query('status') status?: string,
     @Query('category') category?: string,
+    @Query('excludeCategory') excludeCategory?: string,
     @Query('q') q?: string,
   ) {
     await this.branchAccess.assertAccess(u.restaurantId, branchId);
@@ -85,9 +86,15 @@ export class FeedbackController {
     )
       ? (category as FeedbackCategoryDto)
       : undefined;
+    const validExcludeCategory = FEEDBACK_CATEGORIES.includes(
+      excludeCategory as FeedbackCategoryDto,
+    )
+      ? (excludeCategory as FeedbackCategoryDto)
+      : undefined;
     return this.feedback.list(branchId, {
       status: validStatus,
       category: validCategory,
+      excludeCategory: validExcludeCategory,
       q,
     });
   }

@@ -110,6 +110,7 @@ export class FeedbackService {
     filters: {
       status?: FeedbackStatusDto;
       category?: FeedbackCategoryDto;
+      excludeCategory?: FeedbackCategoryDto;
       q?: string;
     },
   ) {
@@ -117,7 +118,11 @@ export class FeedbackService {
     const where: Prisma.CustomerFeedbackWhereInput = {
       branchId,
       ...(filters.status ? { status: filters.status } : {}),
-      ...(filters.category ? { category: filters.category } : {}),
+      ...(filters.category
+        ? { category: filters.category }
+        : filters.excludeCategory
+          ? { category: { not: filters.excludeCategory } }
+          : {}),
       ...(query
         ? {
             OR: [
@@ -222,6 +227,10 @@ export class FeedbackService {
         reviewCount: allBranchRows.filter((r) => r.status === 'REVIEW').length,
         solvedCount: allBranchRows.filter((r) => r.status === 'SOLVED').length,
         complaintsCount: allBranchRows.filter((r) => r.category === 'COMPLAINT').length,
+        openComplaintsCount: allBranchRows.filter(
+          (r) => r.category === 'COMPLAINT' && r.status === 'REVIEW',
+        ).length,
+        feedbackCount: allBranchRows.filter((r) => r.category !== 'COMPLAINT').length,
         ratedCount: rated.length,
         avgRating,
       },

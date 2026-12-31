@@ -47,12 +47,13 @@ const STATUS_TABS: { key: FeedbackStatusDto | "ALL"; label: string }[] = [
   { key: "SOLVED", label: "Solved" },
 ];
 
-const CATEGORY_FILTERS: { key: FeedbackCategoryDto | "ALL"; label: string }[] = [
-  { key: "ALL", label: "All Types" },
-  { key: "COMPLAINT", label: "Complaints" },
+const FEEDBACK_SUBFILTERS: { key: "ALL" | "FOOD_FEEDBACK" | "FEEDBACK"; label: string }[] = [
+  { key: "ALL", label: "All Feedback" },
   { key: "FOOD_FEEDBACK", label: "Food Ratings" },
-  { key: "FEEDBACK", label: "Feedback" },
+  { key: "FEEDBACK", label: "General Feedback" },
 ];
+
+type FeedbackSection = "hierarchy" | "feedback" | "complaints";
 
 const CATEGORY_META: Record<FeedbackCategoryDto, { label: string; className: string }> = {
   COMPLAINT: { label: "Complaint", className: "bg-destructive/15 text-destructive border-destructive/30" },
@@ -81,17 +82,42 @@ function isImageUrl(url: string | null) {
 
 export default function FeedbackAdminPage() {
   const { branchId } = useBranch();
+  const [section, setSection] = useState<FeedbackSection>("hierarchy");
   const [statusFilter, setStatusFilter] = useState<FeedbackStatusDto | "ALL">("ALL");
-  const [categoryFilter, setCategoryFilter] = useState<FeedbackCategoryDto | "ALL">("ALL");
+  const [categoryFilter, setCategoryFilter] = useState<"ALL" | "FOOD_FEEDBACK" | "FEEDBACK">("ALL");
   const [search, setSearch] = useState("");
   const [ratingOrder, setRatingOrder] = useState<"desc" | "asc">("desc");
   const [ratingView, setRatingView] = useState<"all" | "rated" | "low">("all");
 
-  const { data, isLoading, isError } = useFeedbackList(branchId, {
-    status: statusFilter,
-    category: categoryFilter,
-    q: search,
-  });
+  const switchSection = (next: FeedbackSection) => {
+    setSection(next);
+    setStatusFilter("ALL");
+    setCategoryFilter("ALL");
+    setSearch("");
+  };
+
+  const queryFilters =
+    section === "complaints"
+      ? {
+          status: statusFilter,
+          category: "COMPLAINT" as FeedbackCategoryDto,
+          q: search,
+        }
+      : section === "feedback"
+        ? {
+            status: statusFilter,
+            ...(categoryFilter === "ALL"
+              ? { excludeCategory: "COMPLAINT" as FeedbackCategoryDto }
+              : { category: categoryFilter as FeedbackCategoryDto }),
+            q: search,
+          }
+        : {
+            status: "ALL" as const,
+            category: "ALL" as const,
+            q: "",
+          };
+
+  const { data, isLoading, isError } = useFeedbackList(branchId, queryFilters);
 
   const updateStatus = useUpdateFeedbackStatus(branchId);
   const deleteFeedback = useDeleteFeedback(branchId);
@@ -146,11 +172,41 @@ export default function FeedbackAdminPage() {
   };
 
   const exportCsv = () => {
-    const items = data?.items ?? [];
-    if (items.length === 0) return;
+    if (section === "hierarchy") {
+      if (rankedFoods.length === 0) return;
+      const rows = [
+        ["Rank", "Food Item", "Category", "Average Rating", "Total Reviews", "Quality Status"],
+        ...rankedFoods.map((d, i) => [
+          d.averageRating != null ? `#${i + 1}` : "—",
+          d.foodItemName,
+          d.categoryName ?? "",
+          d.averageRating != null ? d.averageRating.toFixed(1) : "Unrated",
+          String(d.reviewCount),
+          d.isLowRated
+            ? "Needs Improvement"
+            : d.averageRating != null && d.averageRating >= 4.3
+              ? "Top Rated"
+              : d.averageRating != null
+                ? "Good"
+                : "Unrated",
+        ]),
+      ];
+      const csv = rows
+        .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(","))
+        .join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "urbanbite-food-rating-hierarchy.csv";
+      a.click();
+      return;
+    }
+
+    const exportItems = data?.items ?? [];
+    if (exportItems.length === 0) return;
     const rows = [
       ["Date", "Customer Name", "Phone", "Type", "Food Item", "Stars", "Subject", "Message", "Attachment", "Status", "Admin Note"],
-      ...items.map((f) => [
+      ...exportItems.map((f) => [
         new Date(f.createdAt).toLocaleString(),
         f.customerName,
         f.phone,
@@ -170,7 +226,7 @@ export default function FeedbackAdminPage() {
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "urbanbite-feedback-complaints.csv";
+    a.download = section === "complaints" ? "urbanbite-complaints.csv" : "urbanbite-feedback.csv";
     a.click();
   };
 
@@ -178,6 +234,10 @@ export default function FeedbackAdminPage() {
   const items = data?.items ?? [];
   const rawFoodRatings = data?.foodRatings ?? [];
   const lowRatedCount = rawFoodRatings.filter((f) => f.isLowRated).length;
+  const ratedDishCount = rawFoodRatings.filter((f) => f.reviewCount > 0).length;
+  const feedbackCount =
+    summary?.feedbackCount ?? Math.max(0, (summary?.total ?? 0) - (summary?.complaintsCount ?? 0));
+  const openComplaintsCount = summary?.openComplaintsCount ?? 0;
 
   const rankedFoods = rawFoodRatings
     .filter((f) => {
@@ -223,7 +283,13 @@ export default function FeedbackAdminPage() {
             <Star className="h-3.5 w-3.5 text-amber-500" />
             Order Star Ratings
           </Link>
-          <Button type="button" variant="outline" size="sm" onClick={exportCsv} disabled={items.length === 0}>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={exportCsv}
+            disabled={section === "hierarchy" ? rankedFoods.length === 0 : items.length === 0}
+          >
             <Download className="mr-1.5 h-3.5 w-3.5" />
             Export Excel (CSV)
           </Button>
@@ -233,19 +299,22 @@ export default function FeedbackAdminPage() {
       {/* Summary Metric Strip */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         <Card className="p-3.5">
-          <p className="text-xs text-muted-foreground">Total Entries</p>
-          <p className="mt-1 text-2xl font-bold tabular-nums">{summary?.total ?? 0}</p>
+          <p className="text-xs text-muted-foreground">Food &amp; Service Feedback</p>
+          <p className="mt-1 text-2xl font-bold tabular-nums">{feedbackCount}</p>
+        </Card>
+        <Card className="p-3.5">
+          <p className="text-xs text-muted-foreground">Complaints (Open / Total)</p>
+          <p className="mt-1 text-2xl font-bold tabular-nums text-destructive">
+            {openComplaintsCount}{" "}
+            <span className="text-sm font-medium text-muted-foreground">
+              / {summary?.complaintsCount ?? 0}
+            </span>
+          </p>
         </Card>
         <Card className="p-3.5">
           <p className="text-xs text-muted-foreground">Under Review</p>
           <p className="mt-1 text-2xl font-bold tabular-nums text-warning">
             {summary?.reviewCount ?? 0}
-          </p>
-        </Card>
-        <Card className="p-3.5">
-          <p className="text-xs text-muted-foreground">Complaints</p>
-          <p className="mt-1 text-2xl font-bold tabular-nums text-destructive">
-            {summary?.complaintsCount ?? 0}
           </p>
         </Card>
         <Card className="p-3.5">
@@ -255,7 +324,7 @@ export default function FeedbackAdminPage() {
           </p>
         </Card>
         <Card className="col-span-2 p-3.5 sm:col-span-1">
-          <p className="text-xs text-muted-foreground">Avg Food/Visit Rating</p>
+          <p className="text-xs text-muted-foreground">Avg Food Rating</p>
           <p className="mt-1 flex items-center gap-1 text-2xl font-bold tabular-nums">
             {summary?.avgRating != null ? summary.avgRating.toFixed(1) : "—"}
             <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
@@ -263,109 +332,173 @@ export default function FeedbackAdminPage() {
         </Card>
       </div>
 
-      {/* Food Rating Hierarchy (Ranked by Customer Average Rating) */}
-      <Card className="overflow-hidden border border-border">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-secondary/40 px-4 py-3">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <Award className="h-4 w-4" />
+      {/* 3-Section Switcher: 1. Rating Hierarchy · 2. Feedback · 3. Complaints */}
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-secondary/40 p-1.5">
+        <button
+          type="button"
+          onClick={() => switchSection("hierarchy")}
+          className={cn(
+            "inline-flex flex-1 min-w-[170px] items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-all sm:flex-none",
+            section === "hierarchy"
+              ? "bg-background text-foreground shadow-xs ring-1 ring-border"
+              : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          <Award className={cn("h-4 w-4", section === "hierarchy" ? "text-primary" : "")} />
+          <span>Rating Hierarchy</span>
+          <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-bold tabular-nums text-foreground">
+            {ratedDishCount}
+          </span>
+          {lowRatedCount > 0 && (
+            <span className="inline-flex items-center gap-0.5 rounded-full bg-destructive/15 px-1.5 py-0.5 text-[10px] font-bold text-destructive">
+              <AlertTriangle className="h-2.5 w-2.5" />
+              {lowRatedCount}
+            </span>
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => switchSection("feedback")}
+          className={cn(
+            "inline-flex flex-1 min-w-[150px] items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-all sm:flex-none",
+            section === "feedback"
+              ? "bg-background text-foreground shadow-xs ring-1 ring-border"
+              : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          <MessageSquareHeart className={cn("h-4 w-4", section === "feedback" ? "text-primary" : "")} />
+          <span>Feedback</span>
+          <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-bold tabular-nums text-foreground">
+            {feedbackCount}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => switchSection("complaints")}
+          className={cn(
+            "inline-flex flex-1 min-w-[150px] items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-all sm:flex-none",
+            section === "complaints"
+              ? "bg-background text-foreground shadow-xs ring-1 ring-border"
+              : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          <AlertTriangle
+            className={cn("h-4 w-4", section === "complaints" ? "text-destructive" : "")}
+          />
+          <span>Complaints</span>
+          <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-bold tabular-nums text-foreground">
+            {summary?.complaintsCount ?? 0}
+          </span>
+          {openComplaintsCount > 0 && (
+            <span className="rounded-full bg-destructive px-1.5 py-0.5 text-[10px] font-bold text-white">
+              {openComplaintsCount} open
+            </span>
+          )}
+        </button>
+      </div>
+
+      {/* Section 1: Food Rating Hierarchy */}
+      {section === "hierarchy" && (
+        <Card className="overflow-hidden border border-border">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-secondary/40 px-4 py-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <Award className="h-4 w-4" />
+              </div>
+              <div>
+                <h2 className="text-sm font-semibold text-foreground">Food Rating Hierarchy</h2>
+                <p className="text-[11px] text-muted-foreground">
+                  Dishes ranked by customer rating · click a dish to view its reviews in Feedback
+                </p>
+              </div>
+              {lowRatedCount > 0 && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-destructive/30 bg-destructive/10 px-2.5 py-0.5 text-[11px] font-semibold text-destructive">
+                  <AlertTriangle className="h-3 w-3" />
+                  {lowRatedCount} Low-Rated (&lt; 3.5★)
+                </span>
+              )}
             </div>
-            <div>
-              <h2 className="text-sm font-semibold text-foreground">Food Rating Hierarchy</h2>
-              <p className="text-[11px] text-muted-foreground">
-                Dishes ranked by customer rating · click a dish to filter its reviews below
-              </p>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-lg border border-border bg-background p-0.5 text-[11px]">
+                {(
+                  [
+                    { key: "all", label: `All (${rawFoodRatings.length})` },
+                    { key: "rated", label: "Rated Only" },
+                    { key: "low", label: `Low-Rated (${lowRatedCount})` },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => setRatingView(opt.key)}
+                    className={cn(
+                      "rounded-md px-2.5 py-1 font-medium transition-colors",
+                      ratingView === opt.key
+                        ? opt.key === "low"
+                          ? "bg-destructive text-white"
+                          : "bg-primary text-primary-foreground"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                onClick={() => setRatingOrder((o) => (o === "desc" ? "asc" : "desc"))}
+                className="h-8 gap-1.5 px-2.5 text-xs"
+              >
+                <ArrowUpDown className="h-3.5 w-3.5" />
+                {ratingOrder === "desc" ? "Highest → Lowest" : "Lowest → Highest"}
+              </Button>
             </div>
-            {lowRatedCount > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-destructive/30 bg-destructive/10 px-2.5 py-0.5 text-[11px] font-semibold text-destructive">
-                <AlertTriangle className="h-3 w-3" />
-                {lowRatedCount} Low-Rated (&lt; 3.5★)
-              </span>
-            )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-lg border border-border bg-background p-0.5 text-[11px]">
-              {(
-                [
-                  { key: "all", label: `All (${rawFoodRatings.length})` },
-                  { key: "rated", label: "Rated Only" },
-                  { key: "low", label: `Low-Rated (${lowRatedCount})` },
-                ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.key}
-                  type="button"
-                  onClick={() => setRatingView(opt.key)}
-                  className={cn(
-                    "rounded-md px-2.5 py-1 font-medium transition-colors",
-                    ratingView === opt.key
-                      ? opt.key === "low"
-                        ? "bg-destructive text-white"
-                        : "bg-primary text-primary-foreground"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {opt.label}
-                </button>
-              ))}
+          {isLoading ? (
+            <div className="p-4">
+              <Skeleton className="h-28 rounded" />
             </div>
-
-            <Button
-              type="button"
-              size="xs"
-              variant="outline"
-              onClick={() => setRatingOrder((o) => (o === "desc" ? "asc" : "desc"))}
-              className="h-8 gap-1.5 px-2.5 text-xs"
-            >
-              <ArrowUpDown className="h-3.5 w-3.5" />
-              {ratingOrder === "desc" ? "Highest → Lowest" : "Lowest → Highest"}
-            </Button>
-          </div>
-        </div>
-
-        {isLoading ? (
-          <div className="p-4">
-            <Skeleton className="h-28 rounded" />
-          </div>
-        ) : rankedFoods.length === 0 ? (
-          <p className="p-6 text-center text-xs text-muted-foreground">
-            {ratingView === "low"
-              ? "Great news — no low-rated food items found."
-              : "No rated dishes match this view yet."}
-          </p>
-        ) : (
-          <div className="max-h-[300px] overflow-x-auto overflow-y-auto">
-            <table className="w-full border-collapse text-left text-xs">
-              <thead className="sticky top-0 z-10 border-b border-border bg-secondary/90 font-semibold text-muted-foreground backdrop-blur-xs">
-                <tr>
-                  <th className="w-12 px-3 py-2 text-center">Rank</th>
-                  <th className="px-3 py-2">Food Item</th>
-                  <th className="whitespace-nowrap px-3 py-2">Average Rating</th>
-                  <th className="whitespace-nowrap px-3 py-2 text-center">Total Reviews</th>
-                  <th className="whitespace-nowrap px-3 py-2 text-right">Quality Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {rankedFoods.map((dish, idx) => {
-                  const isActiveFilter = search.trim().toLowerCase() === dish.foodItemName.toLowerCase();
-                  return (
+          ) : rankedFoods.length === 0 ? (
+            <p className="p-6 text-center text-xs text-muted-foreground">
+              {ratingView === "low"
+                ? "Great news — no low-rated food items found."
+                : "No rated dishes match this view yet."}
+            </p>
+          ) : (
+            <div className="max-h-[480px] overflow-x-auto overflow-y-auto">
+              <table className="w-full border-collapse text-left text-xs">
+                <thead className="sticky top-0 z-10 border-b border-border bg-secondary/90 font-semibold text-muted-foreground backdrop-blur-xs">
+                  <tr>
+                    <th className="w-12 px-3 py-2 text-center">Rank</th>
+                    <th className="px-3 py-2">Food Item</th>
+                    <th className="whitespace-nowrap px-3 py-2">Average Rating</th>
+                    <th className="whitespace-nowrap px-3 py-2 text-center">Total Reviews</th>
+                    <th className="whitespace-nowrap px-3 py-2 text-right">Quality Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {rankedFoods.map((dish, idx) => (
                     <tr
                       key={dish.foodItemName}
-                      onClick={() =>
-                        setSearch(isActiveFilter ? "" : dish.foodItemName)
-                      }
-                      title={
-                        isActiveFilter
-                          ? "Click to clear dish filter"
-                          : `Filter feedback entries for ${dish.foodItemName}`
-                      }
+                      onClick={() => {
+                        setSection("feedback");
+                        setStatusFilter("ALL");
+                        setCategoryFilter("FOOD_FEEDBACK");
+                        setSearch(dish.foodItemName);
+                      }}
+                      title={`View customer feedback entries for ${dish.foodItemName}`}
                       className={cn(
                         "cursor-pointer transition-colors",
                         dish.isLowRated
                           ? "bg-destructive/5 hover:bg-destructive/10"
                           : "hover:bg-secondary/40",
-                        isActiveFilter && "ring-1 ring-inset ring-primary bg-primary/5",
                       )}
                     >
                       <td className="px-3 py-2 text-center font-mono text-[11px] font-semibold text-muted-foreground">
@@ -445,124 +578,150 @@ export default function FeedbackAdminPage() {
                         )}
                       </td>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      )}
 
-      {/* Interactive Tabs, Category Pills & Search */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-1.5">
-          {STATUS_TABS.map((t) => (
-            <button
-              key={t.key}
-              type="button"
-              onClick={() => setStatusFilter(t.key)}
-              className={cn(
-                "rounded-full border px-3.5 py-1 text-xs font-medium transition-colors",
-                statusFilter === t.key
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border text-muted-foreground hover:bg-secondary",
-              )}
-            >
-              {t.label}
-              {t.key === "REVIEW" && (summary?.reviewCount ?? 0) > 0 && (
-                <span className="ml-1.5 rounded-full bg-warning px-1.5 py-0.5 text-[10px] text-white">
-                  {summary?.reviewCount}
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
+      {/* Section 2 (Feedback) & Section 3 (Complaints): Separated Views */}
+      {section !== "hierarchy" && (
+        <>
+          {/* Interactive Tabs, Sub-type Pills & Search */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {STATUS_TABS.map((t) => {
+                const countBadge =
+                  section === "complaints" && t.key === "REVIEW" ? openComplaintsCount : 0;
+                return (
+                  <button
+                    key={t.key}
+                    type="button"
+                    onClick={() => setStatusFilter(t.key)}
+                    className={cn(
+                      "rounded-full border px-3.5 py-1 text-xs font-medium transition-colors",
+                      statusFilter === t.key
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border text-muted-foreground hover:bg-secondary",
+                    )}
+                  >
+                    {t.label}
+                    {countBadge > 0 && (
+                      <span className="ml-1.5 rounded-full bg-warning px-1.5 py-0.5 text-[10px] text-white">
+                        {countBadge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex flex-wrap gap-1">
-            {CATEGORY_FILTERS.map((c) => (
-              <button
-                key={c.key}
-                type="button"
-                onClick={() => setCategoryFilter(c.key)}
-                className={cn(
-                  "rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors",
-                  categoryFilter === c.key
-                    ? "border-primary bg-primary/15 text-foreground"
-                    : "border-border text-muted-foreground hover:bg-secondary",
-                )}
-              >
-                {c.label}
-              </button>
-            ))}
-          </div>
-          <div className="relative w-56">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              placeholder="Search name, phone, dish…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="h-8 pl-8 text-xs"
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* Excel-Style Interactive Spreadsheet Table */}
-      <Card className="overflow-hidden border border-border">
-        {isLoading ? (
-          <div className="flex flex-col gap-2 p-4">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <Skeleton key={i} className="h-11 rounded" />
-            ))}
-          </div>
-        ) : isError ? (
-          <p className="p-6 text-sm text-destructive">
-            You do not have permission to view customer feedback, or it could not be loaded.
-          </p>
-        ) : items.length === 0 ? (
-          <p className="p-10 text-center text-sm text-muted-foreground">
-            No customer feedback or complaints match this filter yet.
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-xs">
-              <thead>
-                <tr className="border-b border-border bg-secondary/70 font-semibold text-muted-foreground">
-                  <th className="w-10 border-r border-border/50 px-2.5 py-2.5 text-center">#</th>
-                  <th className="whitespace-nowrap border-r border-border/50 px-3 py-2.5">Date &amp; Time</th>
-                  <th className="whitespace-nowrap border-r border-border/50 px-3 py-2.5">Customer &amp; Phone</th>
-                  <th className="whitespace-nowrap border-r border-border/50 px-3 py-2.5">Type</th>
-                  <th className="whitespace-nowrap border-r border-border/50 px-3 py-2.5">Food &amp; Rating</th>
-                  <th className="border-r border-border/50 px-3 py-2.5">Subject &amp; Message</th>
-                  <th className="whitespace-nowrap border-r border-border/50 px-3 py-2.5">Document</th>
-                  <th className="whitespace-nowrap px-3 py-2.5">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {items.map((row, idx) => {
-                  const cat = CATEGORY_META[row.category];
-                  const st = STATUS_META[row.status];
-                  return (
-                    <tr
-                      key={row.id}
-                      onClick={() => openDetail(row)}
-                      className="cursor-pointer transition-colors hover:bg-secondary/40"
+            <div className="flex flex-wrap items-center gap-2">
+              {section === "feedback" && (
+                <div className="flex flex-wrap gap-1">
+                  {FEEDBACK_SUBFILTERS.map((c) => (
+                    <button
+                      key={c.key}
+                      type="button"
+                      onClick={() => setCategoryFilter(c.key)}
+                      className={cn(
+                        "rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors",
+                        categoryFilter === c.key
+                          ? "border-primary bg-primary/15 text-foreground"
+                          : "border-border text-muted-foreground hover:bg-secondary",
+                      )}
                     >
-                      <td className="border-r border-border/40 px-2.5 py-2 text-center font-mono text-[11px] text-muted-foreground">
-                        {idx + 1}
-                      </td>
-                      <td className="whitespace-nowrap border-r border-border/40 px-3 py-2 tabular-nums text-muted-foreground">
-                        {fmtDateTime(row.createdAt)}
-                      </td>
-                      <td className="whitespace-nowrap border-r border-border/40 px-3 py-2">
-                        <p className="font-semibold text-foreground">{row.customerName}</p>
-                        <p className="font-mono text-[11px] text-muted-foreground">{row.phone}</p>
-                      </td>
-                      <td className="whitespace-nowrap border-r border-border/40 px-3 py-2">
-                        <Badge variant="outline" className={cn("text-[10px]", cat.className)}>
-                          {cat.label}
-                        </Badge>
+                      {c.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="relative w-56">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  placeholder={
+                    section === "complaints"
+                      ? "Search customer, phone, issue…"
+                      : "Search name, phone, dish…"
+                  }
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="h-8 pl-8 text-xs"
+                />
+              </div>
+              {search.trim() !== "" && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  onClick={() => setSearch("")}
+                  className="h-8 px-2 text-xs text-muted-foreground"
+                >
+                  Clear
+                </Button>
+              )}
+            </div>
+          </div>
+
+          {/* Excel-Style Interactive Spreadsheet Table */}
+          <Card className="overflow-hidden border border-border">
+            {isLoading ? (
+              <div className="flex flex-col gap-2 p-4">
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <Skeleton key={i} className="h-11 rounded" />
+                ))}
+              </div>
+            ) : isError ? (
+              <p className="p-6 text-sm text-destructive">
+                You do not have permission to view {section === "complaints" ? "complaints" : "customer feedback"}, or it could not be loaded.
+              </p>
+            ) : items.length === 0 ? (
+              <p className="p-10 text-center text-sm text-muted-foreground">
+                {section === "complaints"
+                  ? "No customer complaints match this filter."
+                  : "No customer feedback or food ratings match this filter."}
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-border bg-secondary/70 font-semibold text-muted-foreground">
+                      <th className="w-10 border-r border-border/50 px-2.5 py-2.5 text-center">#</th>
+                      <th className="whitespace-nowrap border-r border-border/50 px-3 py-2.5">Date &amp; Time</th>
+                      <th className="whitespace-nowrap border-r border-border/50 px-3 py-2.5">Customer &amp; Phone</th>
+                      <th className="whitespace-nowrap border-r border-border/50 px-3 py-2.5">Type</th>
+                      <th className="whitespace-nowrap border-r border-border/50 px-3 py-2.5">Food &amp; Rating</th>
+                      <th className="border-r border-border/50 px-3 py-2.5">Subject &amp; Message</th>
+                      <th className="whitespace-nowrap border-r border-border/50 px-3 py-2.5">Document</th>
+                      <th className="whitespace-nowrap px-3 py-2.5">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {items.map((row, idx) => {
+                      const cat = CATEGORY_META[row.category];
+                      const st = STATUS_META[row.status];
+                      return (
+                        <tr
+                          key={row.id}
+                          onClick={() => openDetail(row)}
+                          className="cursor-pointer transition-colors hover:bg-secondary/40"
+                        >
+                          <td className="border-r border-border/40 px-2.5 py-2 text-center font-mono text-[11px] text-muted-foreground">
+                            {idx + 1}
+                          </td>
+                          <td className="whitespace-nowrap border-r border-border/40 px-3 py-2 tabular-nums text-muted-foreground">
+                            {fmtDateTime(row.createdAt)}
+                          </td>
+                          <td className="whitespace-nowrap border-r border-border/40 px-3 py-2">
+                            <p className="font-semibold text-foreground">{row.customerName}</p>
+                            <p className="font-mono text-[11px] text-muted-foreground">{row.phone}</p>
+                          </td>
+                          <td className="whitespace-nowrap border-r border-border/40 px-3 py-2">
+                            <Badge variant="outline" className={cn("text-[10px]", cat.className)}>
+                              {cat.label}
+                            </Badge>
                       </td>
                       <td className="max-w-[170px] border-r border-border/40 px-3 py-2">
                         {row.foodItemName && (
@@ -632,7 +791,9 @@ export default function FeedbackAdminPage() {
             </table>
           </div>
         )}
-      </Card>
+          </Card>
+        </>
+      )}
 
       {/* Interactive Resolution & Attachment Modal */}
       <Dialog open={!!selected} onOpenChange={(open) => !open && setSelected(null)}>

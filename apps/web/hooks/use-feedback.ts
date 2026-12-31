@@ -41,6 +41,8 @@ export interface FeedbackListResponse {
     reviewCount: number;
     solvedCount: number;
     complaintsCount: number;
+    openComplaintsCount?: number;
+    feedbackCount?: number;
     ratedCount: number;
     avgRating: number | null;
   };
@@ -51,15 +53,24 @@ export function useFeedbackList(
   filters: {
     status?: FeedbackStatusDto | "ALL";
     category?: FeedbackCategoryDto | "ALL";
+    excludeCategory?: FeedbackCategoryDto;
     q?: string;
   },
 ) {
   return useQuery({
-    queryKey: ["feedback", branchId, filters.status ?? "ALL", filters.category ?? "ALL", filters.q ?? ""],
+    queryKey: [
+      "feedback",
+      branchId,
+      filters.status ?? "ALL",
+      filters.category ?? "ALL",
+      filters.excludeCategory ?? "",
+      filters.q ?? "",
+    ],
     queryFn: () => {
       const sp = new URLSearchParams({ branchId: branchId ?? "" });
       if (filters.status && filters.status !== "ALL") sp.set("status", filters.status);
       if (filters.category && filters.category !== "ALL") sp.set("category", filters.category);
+      if (filters.excludeCategory) sp.set("excludeCategory", filters.excludeCategory);
       if (filters.q?.trim()) sp.set("q", filters.q.trim());
       return api.get<FeedbackListResponse>(`/feedback?${sp.toString()}`);
     },

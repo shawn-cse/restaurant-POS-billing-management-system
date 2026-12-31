@@ -1045,4 +1045,42 @@ export async function seedOperationsData(prisma: PrismaClient, ctx: SeedOpsConte
       })),
     });
   }
+
+  // Ensure balanced sample Complaints & Feedback exist in the database
+  const complaintCount = await prisma.customerFeedback.count({
+    where: { branchId, category: 'COMPLAINT' },
+  });
+  if (complaintCount < 2) {
+    await prisma.customerFeedback.createMany({
+      data: [
+        {
+          branchId,
+          customerId: customerIds[3] ?? null,
+          customerName: 'Farhana Kabir',
+          phone: '01912445566',
+          category: 'COMPLAINT',
+          subject: 'Food Quality',
+          message: 'Spicy Cheesy Tteokbokki arrived overly salty and cheese was stiff.',
+          rating: null,
+          status: 'REVIEW',
+          createdAt: new Date(Date.now() - 4 * 3_600_000),
+        },
+        {
+          branchId,
+          customerId: customerIds[4] ?? null,
+          customerName: 'Imran Hossain',
+          phone: '01611556677',
+          category: 'COMPLAINT',
+          subject: 'Billing Issue',
+          message: 'Coupon URBAN10 did not apply on initial takeaway receipt at counter.',
+          rating: null,
+          status: 'SOLVED',
+          adminNote: 'Adjusted Tk. 48 discount difference at counter.',
+          resolvedById: ownerId,
+          resolvedAt: new Date(Date.now() - 2 * 3_600_000),
+          createdAt: new Date(Date.now() - 11 * 3_600_000),
+        },
+      ],
+    });
+  }
 }
