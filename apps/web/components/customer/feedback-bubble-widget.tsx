@@ -78,7 +78,7 @@ export function FeedbackBubbleWidget({
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (!open || (menuItemNames && menuItemNames.length > 0) || fetchedDishes.length > 0) return;
+    if (!open) return;
     let active = true;
     void api
       .get<{ categories?: { items?: { name: string }[] }[] }>("/public/self-order")
@@ -91,9 +91,12 @@ export function FeedbackBubbleWidget({
     return () => {
       active = false;
     };
-  }, [open, menuItemNames, fetchedDishes.length]);
+  }, [open]);
 
-  const dishes = menuItemNames && menuItemNames.length > 0 ? menuItemNames : fetchedDishes;
+  const dishes =
+    fetchedDishes.length > 0
+      ? fetchedDishes
+      : [...new Set(menuItemNames ?? [])];
   const activeStars = hoverRating || rating;
 
   const switchMode = (nextMode: WidgetMode) => {
