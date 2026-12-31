@@ -2,6 +2,9 @@
 
 import type { FeedbackCategoryDto, FeedbackStatusDto } from "@urbanbite/types";
 import {
+  AlertTriangle,
+  ArrowUpDown,
+  Award,
   CheckCircle2,
   Download,
   ExternalLink,
@@ -81,6 +84,8 @@ export default function FeedbackAdminPage() {
   const [statusFilter, setStatusFilter] = useState<FeedbackStatusDto | "ALL">("ALL");
   const [categoryFilter, setCategoryFilter] = useState<FeedbackCategoryDto | "ALL">("ALL");
   const [search, setSearch] = useState("");
+  const [ratingOrder, setRatingOrder] = useState<"desc" | "asc">("desc");
+  const [ratingView, setRatingView] = useState<"all" | "rated" | "low">("all");
 
   const { data, isLoading, isError } = useFeedbackList(branchId, {
     status: statusFilter,
@@ -171,6 +176,31 @@ export default function FeedbackAdminPage() {
 
   const summary = data?.summary;
   const items = data?.items ?? [];
+  const rawFoodRatings = data?.foodRatings ?? [];
+  const lowRatedCount = rawFoodRatings.filter((f) => f.isLowRated).length;
+
+  const rankedFoods = rawFoodRatings
+    .filter((f) => {
+      if (ratingView === "rated") return f.reviewCount > 0;
+      if (ratingView === "low") return f.isLowRated;
+      return true;
+    })
+    .slice()
+    .sort((a, b) => {
+      if (a.averageRating !== null && b.averageRating === null) return -1;
+      if (a.averageRating === null && b.averageRating !== null) return 1;
+      if (a.averageRating !== null && b.averageRating !== null) {
+        if (b.averageRating !== a.averageRating) {
+          return ratingOrder === "desc"
+            ? b.averageRating - a.averageRating
+            : a.averageRating - b.averageRating;
+        }
+        if (b.reviewCount !== a.reviewCount) {
+          return b.reviewCount - a.reviewCount;
+        }
+      }
+      return a.foodItemName.localeCompare(b.foodItemName);
+    });
 
   return (
     <div className="flex flex-col gap-5">
@@ -232,6 +262,196 @@ export default function FeedbackAdminPage() {
           </p>
         </Card>
       </div>
+
+      {/* Food Rating Hierarchy (Ranked by Customer Average Rating) */}
+      <Card className="overflow-hidden border border-border">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-secondary/40 px-4 py-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <Award className="h-4 w-4" />
+            </div>
+            <div>
+              <h2 className="text-sm font-semibold text-foreground">Food Rating Hierarchy</h2>
+              <p className="text-[11px] text-muted-foreground">
+                Dishes ranked by customer rating · click a dish to filter its reviews below
+              </p>
+            </div>
+            {lowRatedCount > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-destructive/30 bg-destructive/10 px-2.5 py-0.5 text-[11px] font-semibold text-destructive">
+                <AlertTriangle className="h-3 w-3" />
+                {lowRatedCount} Low-Rated (&lt; 3.5★)
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-lg border border-border bg-background p-0.5 text-[11px]">
+              {(
+                [
+                  { key: "all", label: `All (${rawFoodRatings.length})` },
+                  { key: "rated", label: "Rated Only" },
+                  { key: "low", label: `Low-Rated (${lowRatedCount})` },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() => setRatingView(opt.key)}
+                  className={cn(
+                    "rounded-md px-2.5 py-1 font-medium transition-colors",
+                    ratingView === opt.key
+                      ? opt.key === "low"
+                        ? "bg-destructive text-white"
+                        : "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              onClick={() => setRatingOrder((o) => (o === "desc" ? "asc" : "desc"))}
+              className="h-8 gap-1.5 px-2.5 text-xs"
+            >
+              <ArrowUpDown className="h-3.5 w-3.5" />
+              {ratingOrder === "desc" ? "Highest → Lowest" : "Lowest → Highest"}
+            </Button>
+          </div>
+        </div>
+
+        {isLoading ? (
+          <div className="p-4">
+            <Skeleton className="h-28 rounded" />
+          </div>
+        ) : rankedFoods.length === 0 ? (
+          <p className="p-6 text-center text-xs text-muted-foreground">
+            {ratingView === "low"
+              ? "Great news — no low-rated food items found."
+              : "No rated dishes match this view yet."}
+          </p>
+        ) : (
+          <div className="max-h-[300px] overflow-x-auto overflow-y-auto">
+            <table className="w-full border-collapse text-left text-xs">
+              <thead className="sticky top-0 z-10 border-b border-border bg-secondary/90 font-semibold text-muted-foreground backdrop-blur-xs">
+                <tr>
+                  <th className="w-12 px-3 py-2 text-center">Rank</th>
+                  <th className="px-3 py-2">Food Item</th>
+                  <th className="whitespace-nowrap px-3 py-2">Average Rating</th>
+                  <th className="whitespace-nowrap px-3 py-2 text-center">Total Reviews</th>
+                  <th className="whitespace-nowrap px-3 py-2 text-right">Quality Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {rankedFoods.map((dish, idx) => {
+                  const isActiveFilter = search.trim().toLowerCase() === dish.foodItemName.toLowerCase();
+                  return (
+                    <tr
+                      key={dish.foodItemName}
+                      onClick={() =>
+                        setSearch(isActiveFilter ? "" : dish.foodItemName)
+                      }
+                      title={
+                        isActiveFilter
+                          ? "Click to clear dish filter"
+                          : `Filter feedback entries for ${dish.foodItemName}`
+                      }
+                      className={cn(
+                        "cursor-pointer transition-colors",
+                        dish.isLowRated
+                          ? "bg-destructive/5 hover:bg-destructive/10"
+                          : "hover:bg-secondary/40",
+                        isActiveFilter && "ring-1 ring-inset ring-primary bg-primary/5",
+                      )}
+                    >
+                      <td className="px-3 py-2 text-center font-mono text-[11px] font-semibold text-muted-foreground">
+                        {dish.averageRating != null ? `#${idx + 1}` : "—"}
+                      </td>
+                      <td className="px-3 py-2">
+                        <div className="flex items-center gap-2">
+                          {dish.isLowRated && (
+                            <AlertTriangle
+                              className="h-3.5 w-3.5 shrink-0 text-destructive"
+                              aria-label="Low rated item"
+                            />
+                          )}
+                          <div>
+                            <p className={cn("font-semibold", dish.isLowRated ? "text-destructive" : "text-foreground")}>
+                              {dish.foodItemName}
+                            </p>
+                            {dish.categoryName && (
+                              <p className="text-[11px] text-muted-foreground">{dish.categoryName}</p>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2">
+                        {dish.averageRating != null ? (
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={cn(
+                                "min-w-[2.2rem] font-bold tabular-nums",
+                                dish.isLowRated
+                                  ? "text-destructive"
+                                  : dish.averageRating >= 4.3
+                                    ? "text-success"
+                                    : "text-foreground",
+                              )}
+                            >
+                              {dish.averageRating.toFixed(1)}
+                            </span>
+                            <div className="flex items-center gap-0.5" aria-label={`${dish.averageRating} out of 5 stars`}>
+                              {[1, 2, 3, 4, 5].map((s) => (
+                                <Star
+                                  key={s}
+                                  className={cn(
+                                    "h-3 w-3",
+                                    s <= Math.round(dish.averageRating ?? 0)
+                                      ? dish.isLowRated
+                                        ? "fill-destructive text-destructive"
+                                        : "fill-amber-400 text-amber-400"
+                                      : "text-muted-foreground/30",
+                                  )}
+                                />
+                              ))}
+                            </div>
+                          </div>
+                        ) : (
+                          <span className="text-muted-foreground">No ratings</span>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 text-center tabular-nums text-foreground">
+                        {dish.reviewCount} {dish.reviewCount === 1 ? "review" : "reviews"}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 text-right">
+                        {dish.isLowRated ? (
+                          <Badge variant="outline" className="border-destructive/40 bg-destructive/15 text-[10px] font-semibold text-destructive">
+                            Needs Improvement
+                          </Badge>
+                        ) : dish.averageRating != null && dish.averageRating >= 4.3 ? (
+                          <Badge variant="outline" className="border-success/30 bg-success/15 text-[10px] font-semibold text-success">
+                            Top Rated
+                          </Badge>
+                        ) : dish.averageRating != null ? (
+                          <Badge variant="outline" className="text-[10px]">
+                            Good
+                          </Badge>
+                        ) : (
+                          <span className="text-[11px] text-muted-foreground">Unrated</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
 
       {/* Interactive Tabs, Category Pills & Search */}
       <div className="flex flex-wrap items-center justify-between gap-3">

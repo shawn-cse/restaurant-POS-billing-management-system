@@ -902,7 +902,8 @@ export async function seedOperationsData(prisma: PrismaClient, ctx: SeedOpsConte
   }
 
   // 10. Customer Feedback, Complaints & Food Ratings (Strictly REVIEW | SOLVED statuses)
-  if ((await prisma.customerFeedback.count({ where: { branchId } })) === 0) {
+  const fbCount = await prisma.customerFeedback.count({ where: { branchId } });
+  if (fbCount === 0) {
     await prisma.customerFeedback.createMany({
       data: [
         {
@@ -923,18 +924,6 @@ export async function seedOperationsData(prisma: PrismaClient, ctx: SeedOpsConte
         },
         {
           branchId,
-          customerId: customerIds[2] ?? null,
-          customerName: 'Tariqul Islam',
-          phone: '01819334455',
-          category: 'COMPLAINT',
-          subject: 'Takeaway order packaging delay',
-          message: 'Food tasted great, though takeaway packing took 15 extra minutes during dinner rush.',
-          rating: null,
-          status: 'REVIEW',
-          createdAt: new Date(Date.now() - 3 * 3_600_000),
-        },
-        {
-          branchId,
           customerId: customerIds[5] ?? null,
           customerName: 'Sadia Chowdhury',
           phone: '01755667788',
@@ -945,7 +934,19 @@ export async function seedOperationsData(prisma: PrismaClient, ctx: SeedOpsConte
           foodItemName: 'Old Dhaka Kacchi Biryani',
           status: 'REVIEW',
           adminNote: 'Noted under kitchen quality check.',
-          createdAt: new Date(Date.now() - 6 * 3_600_000),
+          createdAt: new Date(Date.now() - 14 * 3_600_000),
+        },
+        {
+          branchId,
+          customerId: customerIds[2] ?? null,
+          customerName: 'Tariqul Islam',
+          phone: '01819334455',
+          category: 'COMPLAINT',
+          subject: 'Takeaway order packaging delay',
+          message: 'Food tasted great, though takeaway packing took 15 extra minutes during dinner rush.',
+          rating: null,
+          status: 'REVIEW',
+          createdAt: new Date(Date.now() - 3 * 3_600_000),
         },
         {
           branchId,
@@ -960,9 +961,88 @@ export async function seedOperationsData(prisma: PrismaClient, ctx: SeedOpsConte
           adminNote: 'Thanked customer at counter.',
           resolvedById: ownerId,
           resolvedAt: new Date(Date.now() - 2 * 3_600_000),
-          createdAt: new Date(Date.now() - 10 * 3_600_000),
+          createdAt: new Date(Date.now() - 2 * 3_600_000),
         },
       ],
+    });
+  }
+
+  // Ensure varied food-rating samples exist so Food Rating Hierarchy has real high & low-rated items
+  const extraFoodRatings = [
+    {
+      customerId: customerIds[3] ?? null,
+      customerName: 'Farhana Kabir',
+      phone: '01912445566',
+      subject: 'Thai Tom Yum Goong Soup',
+      message: 'Very aromatic lemongrass broth and generous prawns.',
+      rating: 5,
+      foodItemName: 'Thai Tom Yum Goong Soup',
+      status: 'SOLVED' as const,
+      hoursAgo: 16,
+    },
+    {
+      customerId: customerIds[0] ?? null,
+      customerName: 'Sean',
+      phone: '8123',
+      subject: 'Pad Thai Noodles',
+      message: 'Balanced sweet-tangy sauce and crunchy peanuts.',
+      rating: 4,
+      foodItemName: 'Pad Thai Noodles',
+      status: 'SOLVED' as const,
+      hoursAgo: 12,
+    },
+    {
+      customerId: customerIds[4] ?? null,
+      customerName: 'Imran Hossain',
+      phone: '01611556677',
+      subject: 'Classic Beef Pepperoni Pizza',
+      message: 'Toppings were good but crust arrived slightly chewy and lukewarm.',
+      rating: 3,
+      foodItemName: 'Classic Beef Pepperoni Pizza',
+      status: 'REVIEW' as const,
+      hoursAgo: 9,
+    },
+    {
+      customerId: customerIds[2] ?? null,
+      customerName: 'Tariqul Islam',
+      phone: '01819334455',
+      subject: 'Spicy Cheesy Tteokbokki',
+      message: 'Sauce was overly salty today and rice cakes felt undercooked.',
+      rating: 2,
+      foodItemName: 'Spicy Cheesy Tteokbokki',
+      status: 'REVIEW' as const,
+      hoursAgo: 5,
+    },
+    {
+      customerId: customerIds[1] ?? null,
+      customerName: 'Nadia Rahman',
+      phone: '01711223344',
+      subject: 'Spicy Cheesy Tteokbokki',
+      message: 'Cheese barely melted and portion felt small for the price.',
+      rating: 2,
+      foodItemName: 'Spicy Cheesy Tteokbokki',
+      status: 'REVIEW' as const,
+      hoursAgo: 4,
+    },
+  ];
+  const hasLowSample = await prisma.customerFeedback.count({
+    where: { branchId, foodItemName: 'Spicy Cheesy Tteokbokki' },
+  });
+  if (hasLowSample === 0) {
+    await prisma.customerFeedback.createMany({
+      data: extraFoodRatings.map((r) => ({
+        branchId,
+        customerId: r.customerId,
+        customerName: r.customerName,
+        phone: r.phone,
+        category: 'FOOD_FEEDBACK',
+        subject: r.subject,
+        message: r.message,
+        rating: r.rating,
+        foodItemName: r.foodItemName,
+        status: r.status,
+        createdAt: new Date(Date.now() - r.hoursAgo * 3_600_000),
+      })),
     });
   }
 }

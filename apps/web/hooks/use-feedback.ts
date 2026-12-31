@@ -25,8 +25,17 @@ export interface FeedbackEntry {
   updatedAt: string;
 }
 
+export interface FoodRatingRankItem {
+  foodItemName: string;
+  categoryName: string | null;
+  averageRating: number | null;
+  reviewCount: number;
+  isLowRated: boolean;
+}
+
 export interface FeedbackListResponse {
   items: FeedbackEntry[];
+  foodRatings: FoodRatingRankItem[];
   summary: {
     total: number;
     reviewCount: number;
